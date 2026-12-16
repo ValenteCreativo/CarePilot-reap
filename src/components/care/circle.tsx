@@ -38,7 +38,7 @@ export default function CareCircle({
   loaded: boolean;
 }) {
   const [circle, setCircle] = useState<Circle | null>(null),
-    [status, setStatus] = useState("Private plan on this device"),
+    [status, setStatus] = useState("Plan privado en este dispositivo"),
     [error, setError] = useState(""),
     [onboard, setOnboard] = useState(false),
     [invite, setInvite] = useState(""),
@@ -63,7 +63,7 @@ export default function CareCircle({
     setCircle(c);
     onLoadRef.current(c.state);
     onMembersRef.current(c.members, c.slot);
-    setStatus("Shared plan · up to date");
+    setStatus("Plan compartido · actualizado");
   };
   useEffect(() => {
     if (!loaded) return;
@@ -109,7 +109,7 @@ export default function CareCircle({
         if (!c) return;
         const snapshot = latest.current;
         if (JSON.stringify(snapshot) !== ack.current) {
-          setStatus("Saving shared plan…");
+          setStatus("Guardando plan compartido…");
           const d = await api("/api/care/circle", {
             action: "save",
             circleId: c.id,
@@ -118,7 +118,7 @@ export default function CareCircle({
           });
           c.revision = d.revision;
           ack.current = JSON.stringify(snapshot);
-          setStatus("Shared plan · saved");
+          setStatus("Plan compartido · guardado");
           setError("");
         } else {
           const d = await api(`/api/care/circle?id=${c.id}`);
@@ -133,11 +133,11 @@ export default function CareCircle({
               setCircle({ ...c });
             }
           }
-          setStatus("Shared plan · up to date");
+          setStatus("Plan compartido · actualizado");
         }
       } catch (e) {
         setError(e instanceof Error ? e.message : "Sync unavailable.");
-        setStatus("Edits kept on this device · not synced");
+        setStatus("Cambios guardados en este dispositivo · sin sincronizar");
       } finally {
         working.current = false;
       }
@@ -227,7 +227,7 @@ export default function CareCircle({
       });
       setLink(location.origin + d.path);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Invite unavailable.");
+      setError(e instanceof Error ? e.message : "No fue posible crear la invitación.");
     } finally {
       setBusy(false);
     }
@@ -239,8 +239,8 @@ export default function CareCircle({
         <div>
           <strong>
             {circle
-              ? `${circle.members.length} caregiver${circle.members.length === 1 ? "" : "s"}, one shared plan`
-              : "Care is easier together"}
+              ? `${circle.members.length} cuidadores, un solo plan compartido`
+              : "Cuidar es más fácil en equipo"}
           </strong>
           <span role="status">{status}</span>
         </div>
@@ -250,7 +250,7 @@ export default function CareCircle({
             disabled={busy}
             onClick={inviteCaregiver}
           >
-            Invite a caregiver
+            Invitar a un cuidador
           </button>
         ) : (
           !circle && (
@@ -258,7 +258,7 @@ export default function CareCircle({
               className="secondary-action"
               onClick={() => setOnboard(!onboard)}
             >
-              Set up your circle <ArrowRight size={15} />
+              Configurar equipo <ArrowRight size={15} />
             </button>
           )
         )}
@@ -276,12 +276,12 @@ export default function CareCircle({
                   setError("");
                 } catch {
                   setError(
-                    "The shared version is unavailable. Your edits remain on this device.",
+                    "La versión compartida no está disponible. Tus cambios siguen en este dispositivo.",
                   );
                 }
               }}
             >
-              Load shared version (replaces local edits)
+              Cargar versión compartida (reemplaza cambios locales)
             </button>
           )}
         </p>
@@ -289,7 +289,7 @@ export default function CareCircle({
       {link && (
         <div className="invite-link">
           <label>
-            Private invite · one caregiver · expires in 7 days
+            Invitación privada · un cuidador · vence en 7 días
             <input readOnly value={link} />
           </label>
           <button
@@ -298,38 +298,38 @@ export default function CareCircle({
               try {
                 await navigator.clipboard.writeText(link);
                 setStatus(
-                  "Invite copied · share privately with your caregiver",
+                  "Invitación copiada · compártela de forma privada",
                 );
               } catch {
-                setStatus("Select and copy the invite link.");
+                setStatus("Selecciona y copia el enlace de invitación.");
               }
             }}
           >
-            <Copy size={15} /> Copy invite
+            <Copy size={15} /> Copiar invitación
           </button>
         </div>
       )}
       {onboard && (
         <form className="simple-form circle-setup" onSubmit={setup}>
           <div>
-            <span className="eyebrow">ONE MINUTE TO FEEL MORE ORGANIZED</span>
+            <span className="eyebrow">UN MINUTO PARA SENTIR MÁS CLARIDAD</span>
             <h2>
-              {invite ? "Join your care circle" : "Who are we caring for?"}
+              {invite ? "Únete al equipo de cuidado" : "¿A quién acompañamos?"}
             </h2>
             <p>
-              Hackathon sandbox: use example names and needs. Your circle is
-              private to this session and invited caregivers.
+              Escenario de demostración: usa nombres y necesidades de ejemplo.
+              Tu círculo es privado para esta sesión y las personas que invites.
             </p>
           </div>
           <div className="form-grid">
             <label>
-              Your name
+              Tu nombre
               <input name="name" required maxLength={60} placeholder="Alex" />
             </label>
             {!invite && (
               <>
                 <label>
-                  Person you care for
+                  Persona a quien acompañas
                   <input
                     name="person"
                     required
@@ -338,12 +338,12 @@ export default function CareCircle({
                   />
                 </label>
                 <label>
-                  First thing to take care of
+                  Primer pendiente importante
                   <input
                     name="need"
                     required
                     maxLength={180}
-                    placeholder="Schedule a therapy appointment"
+                    placeholder="Confirmar una cita de terapia"
                   />
                 </label>
               </>
@@ -353,10 +353,10 @@ export default function CareCircle({
             <button className="primary-action" disabled={busy}>
               <Check size={16} />
               {busy
-                ? "Preparing your circle…"
+                ? "Preparando tu equipo…"
                 : invite
-                  ? "Join shared plan"
-                  : "Start our care plan"}
+                  ? "Unirme al plan compartido"
+                  : "Crear nuestro plan de cuidado"}
             </button>
             {!invite && (
               <button
@@ -367,7 +367,7 @@ export default function CareCircle({
                   setOnboard(false);
                 }}
               >
-                Keep exploring privately
+                Seguir explorando en privado
               </button>
             )}
           </div>

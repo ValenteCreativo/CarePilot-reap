@@ -1,6 +1,6 @@
-import CinematicLanding from '@/components/marketing/cinematic-landing';
-import './landing.css';
+import MobileLanding from '@/components/marketing/mobile-landing';
+
 
 export default function Home() {
-  return <CinematicLanding />;
+  return <MobileLanding />;
 }

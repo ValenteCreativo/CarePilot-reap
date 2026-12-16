@@ -1,4 +1,5 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { PwaSetup } from "@/components/pwa/install";
 import { Toaster } from "@/components/ui/sonner";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -29,10 +30,15 @@ const ultra = localFont({
 });
 
 export const metadata: Metadata = {
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "CarePilot" },
+  icons: { apple: "/icon.png" },
   title: "CarePilot — Cuidamos juntos",
   description:
     "Convierte necesidades de cuidado en planes compartidos, responsabilidades claras y presupuestos revisados por tu familia.",
 };
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#1d6559" };
 
 export default function RootLayout({
   children,
@@ -42,6 +48,7 @@ export default function RootLayout({
   return (
     <html lang="es" className={`${dmSans.variable} ${parisienne.variable} ${ultra.variable}`} suppressHydrationWarning>
       <body className="font-dm-sans antialiased min-h-screen bg-background">
+        <PwaSetup />
         {children}
         <Toaster />
       </body>

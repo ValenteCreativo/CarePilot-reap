@@ -25,6 +25,7 @@ type Message = {
   shoppingError?: string;
 };
 type Props = {
+  active?: boolean;
   person: string;
   actor: string;
   today: string;
@@ -34,11 +35,12 @@ type Props = {
   onShop: (query: string) => void;
 };
 const suggestions = [
-  "Let us plan a medical appointment",
-  "Help me split up responsibilities",
-  "Find hand soap for weekly care",
+  "Ayúdame a organizar una cita",
+  "Ayúdame a repartir los pendientes",
+  "Busca jabón para el cuidado semanal",
 ];
 export default function CareChat({
+  active = false,
   person,
   actor,
   today,
@@ -53,7 +55,7 @@ export default function CareChat({
       id: "welcome",
       role: "assistant",
       content:
-        "Hi, I am Quak 👋 Your care assistant. Tell me what you need and I will prepare the next steps with you. We can plan appointments, split up tasks, organize expenses and research products and prices.",
+        "Hola, soy Quak 👋 Estoy aquí para acompañarte. Cuéntame qué necesitan hoy y preparemos el siguiente paso: organizar citas, repartir tareas o investigar productos y precios.",
     },
   ]);
   const [text, setText] = useState("");
@@ -71,6 +73,16 @@ export default function CareChat({
   useEffect(() => {
     if (open) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, busy, open]);
+  useEffect(() => {
+    if (!active) return;
+    const frame = requestAnimationFrame(() => setOpen(true));
+    return () => cancelAnimationFrame(frame);
+  }, [active]);
+  useEffect(() => {
+    const launch = () => setOpen(true);
+    window.addEventListener("carepilot-open-quak", launch);
+    return () => window.removeEventListener("carepilot-open-quak", launch);
+  }, []);
   async function send(message = text) {
     if (!message.trim() || inFlight.current) return;
     inFlight.current = true;
@@ -147,25 +159,24 @@ export default function CareChat({
         <div className="quak-portrait">
           <Image
             src="/images/logos/otters.png"
-            alt="Quak, your care companion"
+            alt="Quak, tu compañero de cuidado"
             width={145}
             height={145}
             priority
           />
         </div>
         <div className="quak-welcome">
-          <span className="eyebrow">YOUR EXTRA PAIR OF HANDS</span>
-          <h2>You care. Quak helps with the rest.</h2>
+          <span className="eyebrow">TU COMPAÑERO DE CUIDADO</span>
+          <h2>Un respiro. Quak está contigo.</h2>
           <p>
-            Turn “we need to…” into a shared plan. Appointments, tasks and
-            supplies, a conversation away.
+            Organicemos juntos el siguiente paso. Citas, pendientes y responsabilidades, en una conversación.
           </p>
           <button
             ref={launcher}
             className="primary-action"
             onClick={() => setOpen(true)}
           >
-            <Sparkles size={16} /> Plan with Quak <span>↗</span>
+            <Sparkles size={16} /> Hablar con Quak <span>↗</span>
           </button>
         </div>
         <span className="quak-sparkle" aria-hidden="true">
@@ -194,21 +205,21 @@ export default function CareChat({
           <div>
             <h2 id="cuak-title">Quak</h2>
             <p>
-              <span className="cuak-dot" /> Your care assistant
+              <span className="cuak-dot" /> Tu compañero de cuidado
             </p>
           </div>
-          <button aria-label="Close chat" onClick={close}>
+          <button aria-label="Cerrar conversación" onClick={close}>
             <X size={21} />
           </button>
         </header>
         <div
           className="cuak-conversation"
           role="log"
-          aria-label="Conversation with Quak"
+          aria-label="Conversación con Quak"
           aria-live="polite"
         >
           <div className="cuak-context">
-            Caring for {person} · {team.length} people on the team
+            Cuidando a {person} · {team.length} personas en el círculo
           </div>
           {messages.map((m) => (
             <article key={m.id} className={`cuak-message cuak-${m.role}`}>
@@ -407,8 +418,8 @@ export default function CareChat({
           <div>
             <textarea
               ref={input}
-              aria-label="Message for Quak"
-              placeholder="Quak, help me organize…"
+              aria-label="Mensaje para Quak"
+              placeholder="Quak, ayúdame a organizar…"
               rows={2}
               maxLength={4000}
               value={text}
@@ -426,7 +437,7 @@ export default function CareChat({
             />
             <button
               type="submit"
-              aria-label="Send message"
+              aria-label="Enviar mensaje"
               disabled={busy || !text.trim()}
             >
               {busy ? (
@@ -437,8 +448,7 @@ export default function CareChat({
             </button>
           </div>
           <small>
-            You decide the changes. Appointments are coordinated with the
-            clinic. Demo in this session.
+            Tú revisas y decides los cambios. Confirma las citas e indicaciones con la clínica.
           </small>
         </form>
       </dialog>

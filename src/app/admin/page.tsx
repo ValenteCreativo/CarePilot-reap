@@ -10,6 +10,8 @@ export default async function AdminPage({
   const initialView =
     params.view === "payments" || params.run
       ? "payments"
+      : params.view === "clinical"
+        ? "clinical"
       : params.view === "calendar"
         ? "calendar"
         : "overview";

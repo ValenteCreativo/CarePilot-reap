@@ -11,15 +11,24 @@ import {
   ChevronRight,
   CircleDot,
   Heart,
+  Users,
+  Trophy,
+  Activity,
+  ClipboardCheck,
+  FileText,
+  Mic,
   MoreHorizontal,
   LayoutGrid,
   Plus,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
+  Stethoscope,
   Wallet,
   X,
 } from "lucide-react";
 import CareChat from "./chat";
+import InstallButton from "@/components/pwa/install";
 import CareCircle from "./circle";
 import ExpenseTracker from "./expense-tracker";
 import type { CircleState } from "@/lib/care-circle/schema";
@@ -27,16 +36,16 @@ import CareAgent from "./agent";
 import type { CareChatAction } from "@/lib/care/chat";
 import { members, type Agreement } from "@/lib/care/types";
 
-type View = "overview" | "calendar" | "payments";
+type View = "overview" | "clinical" | "calendar" | "payments" | "circle" | "quak";
 type Task = Agreement & { started?: boolean; recurring?: boolean };
 type Flow = "task" | "appointment" | "expense" | null;
 const defaultTeam = members.filter((m) => !m.roles.includes("recipient"));
 const money = (v: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "MXN" }).format(
+  new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(
     v,
   );
 const dateLabel = (d: string) =>
-  new Date(`${d}T12:00:00`).toLocaleDateString("en-US", {
+  new Date(`${d}T12:00:00`).toLocaleDateString("es-MX", {
     day: "numeric",
     month: "short",
   });
@@ -53,17 +62,19 @@ const storageKey = "carepilot-workspace-v2";
 
 export default function CareWorkspace({
   initialView = "overview",
+  expensesFocus = false,
 }: {
   initialView?: View;
+  expensesFocus?: boolean;
 }) {
   const [team, setTeam] = useState(defaultTeam);
   const name = (id: string) =>
-    team.find((m) => m.id === id)?.name || "Unassigned";
+    team.find((m) => m.id === id)?.name || "Sin asignar";
   const [receipts, setReceipts] = useState<CircleState["receipts"]>([]);
   const [view, setView] = useState<View>(initialView);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [person, setPerson] = useState("Mom");
+  const [person, setPerson] = useState("Elena");
   const [actor, setActor] = useState("vale");
   const [today, setToday] = useState("");
   const [month, setMonth] = useState("");
@@ -87,8 +98,11 @@ export default function CareWorkspace({
       setMonth(date.slice(0, 7));
       setSelectedDay(date);
       const params = new URL(window.location.href).searchParams;
-      const initialView = params.get("view");
+      const initialView = params.has("invite") ? "circle" : params.get("view");
       if (
+        initialView === "circle" ||
+        initialView === "quak" ||
+        initialView === "clinical" ||
         initialView === "overview" ||
         initialView === "calendar" ||
         initialView === "payments"
@@ -158,7 +172,8 @@ export default function CareWorkspace({
     if (!loaded) return;
     const url = new URL(window.location.href);
     url.searchParams.set("view", view);
-    window.history.replaceState(null, "", url.pathname + url.search);
+    const route = url.pathname.startsWith("/app") ? (view === "payments" ? "/app/gastos" : "/app") : url.pathname;
+    window.history.replaceState(null, "", route + url.search);
     try {
       localStorage.setItem(`${storageKey}-person`, person);
     } catch {
@@ -258,7 +273,7 @@ export default function CareWorkspace({
       },
     ]);
     setFlow(null);
-    setNotice("Added to your care plan.");
+    setNotice("Agregado a tu plan de cuidado.");
   }
   function apply(actions: CareChatAction[]) {
     if (
@@ -299,7 +314,7 @@ export default function CareWorkspace({
           inference: a.reason,
         })),
     ]);
-    setNotice("Your care plan has been updated.");
+    setNotice("Tu plan de cuidado está actualizado.");
     return true;
   }
   function loadExample() {
@@ -317,7 +332,7 @@ export default function CareWorkspace({
       {
         ...base,
         id: crypto.randomUUID(),
-        title: "Coordinate Mom’s therapy visit",
+        title: "Confirmar la terapia física de Elena",
         kind: "study",
         owner: "guille",
         budget: 450,
@@ -326,7 +341,7 @@ export default function CareWorkspace({
       {
         ...base,
         id: crypto.randomUUID(),
-        title: "Restock weekly hygiene supplies",
+        title: "Revisar inventario de medicamentos",
         kind: "supplies",
         owner: "guille",
         budget: 700,
@@ -336,7 +351,7 @@ export default function CareWorkspace({
       {
         ...base,
         id: crypto.randomUUID(),
-        title: "Check in and prepare lunch",
+        title: "Preparar comida y registrar hidratación",
         kind: "task",
         owner: "vale",
         budget: null,
@@ -344,13 +359,18 @@ export default function CareWorkspace({
         started: true,
       },
     ]);
-    setNotice("Sample plan loaded. These are example tasks, not purchases.");
+    setNotice("Escenario de demostración cargado. No son compras reales.");
   }
+  const dailyTasks = tasks.filter((t) => t.date === today || !t.date);
+  const dailyDone = dailyTasks.filter((t) => t.completed).length;
+  const dailyProgress = dailyTasks.length ? Math.round(dailyDone / dailyTasks.length * 100) : 0;
+  const careXp = tasks.filter((t) => t.completed).length * 10;
+  const isExample = tasks.some((t) => t.evidence === "Sample care plan");
   const pending = tasks.filter((t) => !t.completed);
   const expenses = tasks.filter((t) => t.budget !== null);
   const budget = expenses.reduce((sum, t) => sum + (t.budget || 0), 0);
   const upcoming = pending
-    .filter((t) => t.date && t.date >= today)
+    .filter((t) => t.date && t.date >= today && (t.kind === "study" || t.clinical))
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 3);
   const monthDate = new Date(`${month || "2026-01"}-01T12:00:00`);
@@ -368,7 +388,7 @@ export default function CareWorkspace({
   function removeTask(task: Task) {
     setRemoved(task);
     setTasks((current) => current.filter((t) => t.id !== task.id));
-    setNotice("Task removed from the plan.");
+    setNotice("Actividad eliminada del plan.");
   }
   function card(t: Task) {
     return (
@@ -379,12 +399,12 @@ export default function CareWorkspace({
         <div className="task-tags">
           <span className={`task-tag tag-${t.kind}`}>
             {t.kind === "study"
-              ? "Appointment"
+              ? "Cita"
               : t.kind === "supplies"
-                ? "Supplies"
+                ? "Insumos"
                 : t.kind === "medication"
-                  ? "Medication"
-                  : "Daily care"}
+                  ? "Medicamento"
+                  : "Cuidado diario"}
           </span>
           {t.recurring && (
             <span title="Weekly restock reminder" className="repeat-tag">
@@ -395,7 +415,7 @@ export default function CareWorkspace({
             <summary aria-label={`Options for ${t.title}`}>
               <MoreHorizontal size={16} />
             </summary>
-            <button onClick={() => removeTask(t)}>Remove task</button>
+            <button onClick={() => removeTask(t)}>Eliminar actividad</button>
           </details>
         </div>
         <h3>{t.title}</h3>
@@ -448,11 +468,11 @@ export default function CareWorkspace({
             >
               {t.started ? (
                 <>
-                  <Check size={14} /> Complete
+                  <Check size={14} /> Completar · +10 XP
                 </>
               ) : (
                 <>
-                  Start task <ArrowRight size={14} />
+                  Comenzar <ArrowRight size={14} />
                 </>
               )}
             </button>
@@ -469,39 +489,42 @@ export default function CareWorkspace({
                 )
               }
             >
-              Reopen
+              Reabrir
             </button>
           )}
           {t.kind === "supplies" && !t.completed && (
-            <button onClick={() => shop(t.title, t)}>Find products</button>
+            <button onClick={() => shop(t.title, t)}>Buscar productos</button>
           )}
         </div>
       </article>
     );
   }
   return (
-    <div className="care-workspace" lang="en">
+    <div className="care-workspace" lang="es">
       <aside className="workspace-sidebar">
         <Link href="/" className="workspace-brand">
           <Image src="/images/logos/otters.png" alt="" width={39} height={39} />
-          carepilot<span>CARE, TOGETHER.</span>
+          carepilot<span>CUIDAR, CON CLARIDAD.</span>
         </Link>
         <div className="care-profile">
           <span className="person-icon">
             <Heart size={21} />
           </span>
           <div>
-            <small>YOUR CARE CIRCLE</small>
-            <strong>{person}’s care</strong>
-            <span>Space for up to {team.length} caregivers</span>
+            <small>PERSONA ACOMPAÑADA</small>
+            <strong>Plan de {person}</strong>
+            <span>Su cuidado, en un mismo lugar</span>
           </div>
         </div>
         <nav aria-label="Care workspace">
           {(
             [
-              { id: "overview", title: "Care board", icon: LayoutGrid },
-              { id: "calendar", title: "Calendar", icon: CalendarDays },
-              { id: "payments", title: "Budget & payments", icon: Wallet },
+              { id: "overview", title: "Hoy", icon: LayoutGrid },
+              { id: "clinical", title: "Plan clínico", icon: Stethoscope },
+              { id: "calendar", title: "Agenda", icon: CalendarDays },
+              { id: "quak", title: "Quak", icon: Sparkles },
+              { id: "circle", title: "Círculo", icon: Users },
+
             ] as const
           ).map((v) => (
             <button
@@ -517,39 +540,43 @@ export default function CareWorkspace({
               )}
             </button>
           ))}
+          <Link className="desktop-expenses" href="/app/gastos" aria-current={view === "payments" ? "page" : undefined}><Wallet size={19} /> Gastos</Link>
         </nav>
         <div className="sidebar-bottom">
+          <InstallButton className="secondary-action" />
           <div className="team-avatars">
             {team.map((m) => (
               <span className="avatar" key={m.id} title={m.name}>
                 {m.name[0]}
               </span>
             ))}
-            <span>Your care team</span>
+            <span>Equipo de cuidado</span>
           </div>
           <p>
-            A little less to carry.
-            <br />A little more time together.
+            Menos carga mental.
+            <br />Más tiempo para estar presente.
           </p>
           <Link href="/">
-            Back to home <ArrowRight size={14} />
+            Ir al inicio <ArrowRight size={14} />
           </Link>
         </div>
       </aside>
       <div className="workspace-body">
         <header className="workspace-topbar">
           <span>
-            <span className="breadcrumb">Your workspace / </span>
+            <span className="breadcrumb">{person} / </span>
             {view === "calendar"
-              ? "Calendar"
+              ? "Agenda"
+              : view === "clinical"
+                ? "Plan clínico"
               : view === "payments"
-                ? "Budget & payments"
-                : "Care board"}
+                ? "Gastos"
+                : view === "circle" ? "Círculo" : view === "quak" ? "Quak" : "Hoy"}
           </span>
           <label className="identity">
             <span className="avatar">{name(actor)[0]}</span>
             <select
-              aria-label="Plan as"
+              aria-label="Participante del plan"
               value={actor}
               onChange={(e) => setActor(e.target.value)}
             >
@@ -566,31 +593,39 @@ export default function CareWorkspace({
             <div>
               <span className="eyebrow">
                 {view === "overview"
-                  ? "SMALL STEPS. SHARED CARE."
+                  ? "BUEN DÍA. AQUÍ ESTÁ LO QUE IMPORTA."
+                  : view === "clinical"
+                    ? "DE LA CONSULTA A UN PLAN CLARO."
                   : view === "calendar"
-                    ? "MAKE ROOM FOR WHAT MATTERS."
-                    : "CARE HAS A COST. SHARE THE PLAN."}
+                    ? "HAZ LUGAR PARA LO QUE IMPORTA."
+                    : view === "circle" ? "NADIE TIENE QUE CUIDAR A SOLAS." : view === "quak" ? "TU COMPAÑERO, A UN MENSAJE." : "NUNCA FALTE LO ESENCIAL."}
               </span>
               <h1>
                 {view === "overview"
-                  ? "Good care starts together."
+                  ? `Cuidar se siente mejor en equipo.`
+                  : view === "clinical"
+                    ? "Lo que dijo el médico, claro y accionable."
                   : view === "calendar"
-                    ? "A clearer view of the week."
-                    : "Less worry about the next expense."}
+                    ? "Una semana más clara."
+                    : view === "circle" ? "Tu círculo, más cerca." : view === "quak" ? "Un pequeño paso con Quak." : "Gastos claros. Cuidado compartido."}
               </h1>
               <p>
                 {view === "overview"
-                  ? `One place for the things ${person} needs, and the people who make them happen.`
+                  ? `Un pendiente menos. Un momento más juntos. Así va el cuidado de ${person} hoy.`
+                  : view === "clinical"
+                    ? "Escucha una consulta, revisa su resumen y convierte cada indicación en una siguiente acción compartida."
                   : view === "calendar"
-                    ? "Appointments, daily care and restock reminders, in one shared calendar."
-                    : "Plan care costs, find supplies and approve purchases without leaving your workspace."}
+                    ? "Citas, cuidado diario y recordatorios de reposición en un calendario compartido."
+                    : view === "circle" ? "Comparte el plan, acuerda responsabilidades y acompáñense en cada paso." : view === "quak" ? "Tu compañero para organizar tareas, preparar citas y aligerar el día." : "Revisa el presupuesto y los comprobantes del cuidado. Cada compra sigue requiriendo tu aprobación."}
               </p>
             </div>
             <button
               className="primary-action"
               onClick={() =>
                 open(
-                  view === "calendar"
+                  view === "clinical"
+                    ? "appointment"
+                    : view === "calendar"
                     ? "appointment"
                     : view === "payments"
                       ? "expense"
@@ -600,44 +635,56 @@ export default function CareWorkspace({
             >
               <Plus size={17} />
               {view === "calendar"
-                ? "Add appointment"
+                ? "Agregar cita"
                 : view === "payments"
-                  ? "Plan an expense"
-                  : "Add a task"}
+                  ? "Planear compra"
+                  : view === "clinical"
+                    ? "Agregar indicación"
+                    : "Agregar pendiente"}
             </button>
           </div>
-          <CareCircle
-            loaded={loaded}
-            state={{ person, tasks: tasks as CircleState["tasks"], receipts }}
-            onLoad={(s) => {
-              setPerson(s.person);
-              setTasks(s.tasks);
-              setReceipts(s.receipts);
-            }}
-            onMembers={(m, slot) => {
-              setTeam(
-                defaultTeam.map((member) => ({
-                  ...member,
-                  name:
-                    m.find((p) => p.slot === member.id)?.name ||
-                    (member.id === "vale"
-                      ? "Coordinator"
-                      : member.id === "guille"
-                        ? "Caregiver 2"
-                        : "Caregiver 3"),
-                })),
-              );
-              setActor(slot);
-            }}
-          />
+          <div hidden={view !== "circle"}>
+            <CareCircle
+              loaded={loaded}
+              state={{ person, tasks: tasks as CircleState["tasks"], receipts }}
+              onLoad={(s) => {
+                setPerson(s.person);
+                setTasks(s.tasks);
+                setReceipts(s.receipts);
+              }}
+              onMembers={(m, slot) => {
+                setTeam(
+                  defaultTeam.map((member) => ({
+                    ...member,
+                    name:
+                      m.find((p) => p.slot === member.id)?.name ||
+                      (member.id === "vale"
+                        ? "Coordinador"
+                        : member.id === "guille"
+                          ? "Cuidador 2"
+                          : "Cuidador 3"),
+                  })),
+                );
+                setActor(slot);
+              }}
+            />
+            <div className="device-install"><div><strong>CarePilot, siempre a mano</strong><p>Agrega tu círculo a la pantalla de inicio de tu celular.</p></div><InstallButton className="secondary-action" /></div>
+          </div>
+          {view === "overview" && <section className="daily-hero">
+            <div className="daily-hero-copy"><span className="daily-label"><Heart size={14} /> CUIDANDO A {person.toUpperCase()}</span><h2>Cada pequeño<br />cuidado cuenta.</h2><p>{dailyDone ? "Gracias por estar presente. Tu esfuerzo hace equipo." : "Vamos a tu ritmo. Quak te acompaña hoy."}</p><span className="xp-pill"><Trophy size={15} /> {careXp} XP de cuidado · {careXp >= 100 ? "Círculo constante" : "Pequeños comienzos"}</span></div>
+            <div className="daily-progress" role="progressbar" aria-label="Actividades de hoy completadas" aria-valuemin={0} aria-valuemax={100} aria-valuenow={dailyProgress}><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="51" /><circle cx="60" cy="60" r="51" strokeDasharray="320.44" strokeDashoffset={320.44 * (1-dailyProgress/100)} /></svg><div><strong>{dailyProgress}%</strong><span>{dailyDone} de {dailyTasks.length}</span><small>por hoy</small></div></div>
+            <span className="daily-leaf" aria-hidden="true">✳</span>
+          </section>}
+          {isExample && <p className="example-label">Plan de demostración · actividades ficticias, sin compras reales.</p>}
           <div
             className={
               view === "payments" ? "payments-layout" : "workspace-grid"
             }
           >
             <div className="workspace-content">
-              <div hidden={view !== "overview"}>
+              <div hidden={view !== "overview" && view !== "quak"}>
                 <CareChat
+                  active={view === "quak"}
                   person={person}
                   actor={actor}
                   today={today}
@@ -658,7 +705,7 @@ export default function CareWorkspace({
                             pending.filter((t) => t.date && t.date <= today)
                               .length
                           }{" "}
-                          things need attention
+                          pendientes por atender
                         </strong>
                         <p>
                           {pending
@@ -666,7 +713,7 @@ export default function CareWorkspace({
                             .slice(0, 3)
                             .map(
                               (t) =>
-                                `${t.title} · ${name(t.owner)}${t.date < today ? " (overdue)" : " (today)"}`,
+                                `${t.title} · ${name(t.owner)}${t.date < today ? " (pendiente anterior)" : " (hoy)"}`,
                             )
                             .join(" / ")}
                         </p>
@@ -675,7 +722,7 @@ export default function CareWorkspace({
                         className="secondary-action"
                         onClick={() => setView("calendar")}
                       >
-                        View calendar
+                        Ver agenda
                       </button>
                     </section>
                   )}
@@ -683,9 +730,9 @@ export default function CareWorkspace({
                     <div className="section-heading">
                       <div>
                         <h2>
-                          The care plan <span>{tasks.length}</span>
+                          Tu día, paso a paso <span>{dailyTasks.length}</span>
                         </h2>
-                        <p>Who’s doing what. One step at a time.</p>
+                        <p>Hoy y sin fecha · cada acción completada suma 10 XP.</p>
                       </div>
                       {!tasks.length && (
                         <button
@@ -693,7 +740,7 @@ export default function CareWorkspace({
                           disabled={!loaded}
                           onClick={loadExample}
                         >
-                          Try a sample plan <ArrowRight size={14} />
+                          Cargar plan de demostración <ArrowRight size={14} />
                         </button>
                       )}
                     </div>
@@ -701,18 +748,18 @@ export default function CareWorkspace({
                       {[
                         {
                           id: "todo",
-                          title: "To do",
-                          empty: "What does Mom need next?",
+                          title: "Por hacer",
+                          empty: "Tu día empieza con un pequeño cuidado.",
                         },
                         {
                           id: "doing",
-                          title: "In progress",
-                          empty: "Start a task when you’re ready.",
+                          title: "En curso",
+                          empty: "Comienza cuando estés listo.",
                         },
                         {
                           id: "done",
-                          title: "Done",
-                          empty: "Every little thing counts.",
+                          title: "Completado",
+                          empty: "Aquí celebraremos tus pequeños pasos.",
                         },
                       ].map((stage) => (
                         <section
@@ -724,16 +771,16 @@ export default function CareWorkspace({
                             <h3>{stage.title}</h3>
                             <span>
                               {
-                                tasks.filter((t) => stageOf(t) === stage.id)
+                                dailyTasks.filter((t) => stageOf(t) === stage.id)
                                   .length
                               }
                             </span>
                           </header>
                           <div>
-                            {tasks
+                            {dailyTasks
                               .filter((t) => stageOf(t) === stage.id)
                               .map(card)}
-                            {!tasks.some((t) => stageOf(t) === stage.id) && (
+                            {!dailyTasks.some((t) => stageOf(t) === stage.id) && (
                               <div className="board-empty">
                                 <CircleDot size={22} />
                                 <p>{stage.empty}</p>
@@ -745,7 +792,7 @@ export default function CareWorkspace({
                               className="board-add"
                               onClick={() => open("task")}
                             >
-                              <Plus size={15} /> Add a task
+                              <Plus size={15} /> Agregar actividad
                             </button>
                           )}
                         </section>
@@ -755,24 +802,58 @@ export default function CareWorkspace({
                   <div className="care-note">
                     <Heart size={16} />
                     <p>
-                      Care is more than a checklist. Your team handles the
-                      details, so you can be present.
+                      Cuidar también es acompañarse. Los XP reconocen tu esfuerzo y colaboración, nunca resultados médicos ni aportaciones económicas.
                     </p>
                   </div>
                 </>
+              )}
+              {view === "clinical" && (
+                <section className="clinical-space">
+                  <div className="clinical-hero">
+                    <div className="clinical-icon"><Mic size={21} /></div>
+                    <div>
+                      <span className="eyebrow">ÚLTIMA CONSULTA · ESCENARIO DEMO</span>
+                      <h2>Seguimiento de rehabilitación · hoy</h2>
+                      <p>CarePilot escuchó la consulta y separó las indicaciones, las dudas y los siguientes pasos. Revisa siempre con el equipo médico.</p>
+                    </div>
+                    <button className="secondary-action" onClick={() => open("appointment")}><Mic size={15} /> Registrar consulta</button>
+                  </div>
+                  <div className="clinical-grid">
+                    <article className="clinical-card summary-card">
+                      <div className="section-heading"><h2><Sparkles size={17} /> Resumen en claro</h2><span className="reviewed-pill">Por revisar</span></div>
+                      <p className="clinical-lead">La recuperación sigue avanzando. El enfoque esta semana es mantener constancia en terapia, hidratación y descanso.</p>
+                      <div className="clinical-callout"><Activity size={17} /><span><strong>Señal a vigilar</strong> Si hay confusión nueva, dolor intenso o un cambio súbito, contacten a su médico.</span></div>
+                      <details><summary>Ver notas originales de la consulta</summary><p>Notas de demostración. En producción, aquí quedaría el audio, transcripción y fuente de cada indicación.</p></details>
+                    </article>
+                    <article className="clinical-card">
+                      <div className="section-heading"><h2><ClipboardCheck size={17} /> Convertido en acciones</h2></div>
+                      <ul className="action-list">
+                        <li><span>1</span><div><strong>Confirmar terapia física</strong><small>Responsable: Guille · antes del viernes</small></div><Check size={16} /></li>
+                        <li><span>2</span><div><strong>Registrar hidratación diaria</strong><small>Responsable: Vale · durante esta semana</small></div><ArrowRight size={16} /></li>
+                        <li><span>3</span><div><strong>Revisar medicamento disponible</strong><small>Responsable: Vale · antes de que se agote</small></div><ArrowRight size={16} /></li>
+                      </ul>
+                      <button className="text-action" onClick={() => setView("overview")}>Ver el plan de cuidado <ArrowRight size={14} /></button>
+                    </article>
+                  </div>
+                  <section className="question-card">
+                    <FileText size={19} />
+                    <div><strong>Preguntas para la próxima consulta</strong><p>¿Qué cambios indican progreso? · ¿Qué debemos evitar? · ¿Cuándo ajustamos la frecuencia de terapia?</p></div>
+                    <button className="text-action" onClick={() => { setView("quak"); window.dispatchEvent(new Event("carepilot-open-quak")); }}>Preparar con Quak <ArrowRight size={14} /></button>
+                  </section>
+                </section>
               )}
               {view === "calendar" && (
                 <section className="calendar-panel">
                   <div className="section-heading">
                     <h2>
-                      {monthDate.toLocaleDateString("en-US", {
+                      {monthDate.toLocaleDateString("es-MX", {
                         month: "long",
                         year: "numeric",
                       })}
                     </h2>
                     <div className="month-controls">
                       <button
-                        aria-label="Previous month"
+                        aria-label="Mes anterior"
                         onClick={() => changeMonth(-1)}
                       >
                         <ChevronLeft size={18} />
@@ -783,10 +864,10 @@ export default function CareWorkspace({
                           setSelectedDay(today);
                         }}
                       >
-                        Today
+                        Hoy
                       </button>
                       <button
-                        aria-label="Next month"
+                        aria-label="Mes siguiente"
                         onClick={() => changeMonth(1)}
                       >
                         <ChevronRight size={18} />
@@ -794,7 +875,7 @@ export default function CareWorkspace({
                     </div>
                   </div>
                   <div className="month-grid">
-                    {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
+                    {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map(
                       (day) => (
                         <span className="weekday" key={day}>
                           {day}
@@ -811,7 +892,7 @@ export default function CareWorkspace({
                         <button
                           key={date}
                           className={`calendar-day ${date === today ? "is-today" : ""} ${date === selectedDay ? "is-selected" : ""}`}
-                          aria-label={`${dateLabel(date)}, ${items.length} tasks`}
+                          aria-label={`${dateLabel(date)}, ${items.length} actividades`}
                           aria-pressed={date === selectedDay}
                           onClick={() => setSelectedDay(date)}
                         >
@@ -831,26 +912,33 @@ export default function CareWorkspace({
                   </div>
                   <div className="selected-day">
                     <h3>
-                      {selectedDay ? dateLabel(selectedDay) : "Choose a day"}{" "}
+                      {selectedDay ? dateLabel(selectedDay) : "Elige un día"}{" "}
                       <span>
                         {tasks.filter((t) => t.date === selectedDay).length}{" "}
-                        planned
+                        actividades
                       </span>
                     </h3>
                     {tasks.filter((t) => t.date === selectedDay).map(card)}
                     {!tasks.some((t) => t.date === selectedDay) && (
-                      <p>Nothing planned. A little breathing room.</p>
+                      <p>Sin actividades. Un respiro para ti.</p>
                     )}
                     <button
                       className="text-action"
                       onClick={() => open("appointment")}
                     >
-                      <Plus size={15} /> Add to this day
+                      <Plus size={15} /> Agregar a este día
                     </button>
                   </div>
                 </section>
               )}
               <div hidden={view !== "payments"}>
+                <section className="codi-integration-status" role="status"><Wallet size={22} /><div><strong>Aportaciones por CoDi · integración pendiente</strong><p>El presupuesto y los comprobantes existentes están disponibles. Las aportaciones compartidas por CoDi aún no se pueden solicitar desde esta pantalla.</p></div></section>
+                <ExpenseTracker
+                  planned={budget}
+                  receipts={receipts}
+                  onAdd={(r) => setReceipts((current) => [...current, r])}
+                />
+                <details className="legacy-purchases" open={!expensesFocus || Boolean(purchase.query || purchase.instruction)}><summary><Wallet size={18} /><span>Compras y abastecimiento existentes<small>Flujo sandbox · requiere aprobación</small></span></summary>
                 <CareAgent
                   instruction={purchase.instruction}
                   productQuery={purchase.query}
@@ -894,11 +982,7 @@ export default function CareWorkspace({
                     </button>
                   </div>
                 </div>
-                <ExpenseTracker
-                  planned={budget}
-                  receipts={receipts}
-                  onAdd={(r) => setReceipts((current) => [...current, r])}
-                />
+                </details>
                 <section className="expense-list">
                   <div className="section-heading">
                     <div>
@@ -955,37 +1039,37 @@ export default function CareWorkspace({
                 </section>
               </div>
             </div>
-            {view !== "payments" && (
+            {(view === "overview" || view === "calendar" || view === "clinical") && (
               <aside className="workspace-rail">
                 <section className="rail-card today-card">
-                  <span className="eyebrow">A LITTLE OVERVIEW</span>
+                  <span className="eyebrow">ASÍ VA TU PLAN</span>
                   <h2>
                     {today
                       ? new Date(`${today}T12:00:00`).toLocaleDateString(
-                          "en-US",
+                          "es-MX",
                           { weekday: "long", month: "short", day: "numeric" },
                         )
-                      : "Today"}
+                      : "Hoy"}
                   </h2>
                   <div className="today-metrics">
                     <div>
                       <strong>{pending.length}</strong>
-                      <span>Open tasks</span>
+                      <span>Pendientes</span>
                     </div>
                     <div>
                       <strong>{tasks.filter((t) => t.completed).length}</strong>
-                      <span>Done with care</span>
+                      <span>Con cuidado</span>
                     </div>
                   </div>
                   <div className="team-line">
                     <span className="avatar">V</span>
                     <span className="avatar">G</span>
-                    <small>You’re in this together.</small>
+                    <small>Cuidamos juntos.</small>
                   </div>
                 </section>
                 <section className="rail-card">
                   <div className="section-heading">
-                    <h2>Coming up</h2>
+                    <h2>Próximas citas</h2>
                     <CalendarDays size={18} />
                   </div>
                   {upcoming.length ? (
@@ -1000,51 +1084,59 @@ export default function CareWorkspace({
                     ))
                   ) : (
                     <div className="rail-empty">
-                      <p>No upcoming dates yet.</p>
+                      <p>Aún no tienes próximas citas.</p>
                       <button
                         className="text-action"
                         onClick={() => open("appointment")}
                       >
-                        Plan an appointment <Plus size={14} />
+                        Agendar cita <Plus size={14} />
                       </button>
                     </div>
                   )}
+                  <button className="text-action" onClick={() => setView("clinical")}><FileText size={14} /> Ver plan clínico</button>
                   {upcoming.length > 0 && (
                     <button
                       className="text-action"
                       onClick={() => setView("calendar")}
                     >
-                      Open calendar <ArrowRight size={14} />
+                      Abrir agenda <ArrowRight size={14} />
                     </button>
                   )}
                 </section>
+                {tasks.some((t) => t.inference) && <section className="rail-card care-context-notes"><div className="section-heading"><h2>Notas para el cuidado</h2><FileText size={18} /></div>{tasks.filter((t) => t.inference).slice(0,3).map((t) => <details key={t.id}><summary>{t.title}</summary><p>{t.inference}</p>{t.evidence && <small>Contexto: {t.evidence}</small>}</details>)}</section>}
                 <section className="rail-card budget-card">
-                  <span className="eyebrow">THE COST OF CARE</span>
+                  <span className="eyebrow">PRESUPUESTO DE CUIDADO</span>
                   <h2>
                     {money(budget)} <small>MXN</small>
                   </h2>
-                  <p>Planned together. Approved by you.</p>
+                  <p>Planeado en equipo. Aprobado por ti.</p>
                   <button
                     className="secondary-action"
                     onClick={() => setView("payments")}
                   >
-                    Budget & payments <ArrowRight size={15} />
+                    Compras y presupuesto <ArrowRight size={15} />
                   </button>
                   <div className="powered-by">
                     <ShieldCheck size={13} />
                     <span>
-                      Purchases powered by <b>reap</b>
+                      Compras con aprobación familiar
                     </span>
                   </div>
                 </section>
               </aside>
             )}
           </div>
+          <nav className="mobile-care-nav" aria-label="Navegación principal">
+            <button onClick={() => setView("overview")} aria-current={view === "overview" ? "page" : undefined}><Heart size={21} /><span>Hoy</span></button>
+            <button onClick={() => setView("calendar")} aria-current={view === "calendar" ? "page" : undefined}><CalendarDays size={21} /><span>Agenda</span></button>
+            <button className="quak-nav" onClick={() => { setView("quak"); window.dispatchEvent(new Event("carepilot-open-quak")); }} aria-current={view === "quak" ? "page" : undefined}><span className="quak-nav-icon"><Image src="/images/logos/otters.png" width={44} height={44} alt="" /></span><span>Quak</span></button>
+            <button onClick={() => setView("circle")} aria-current={view === "circle" ? "page" : undefined}><Users size={21} /><span>Círculo</span></button>
+            <Link href="/app/gastos" aria-current={view === "payments" ? "page" : undefined}><Wallet size={21} /><span>Gastos</span></Link>
+          </nav>
           <footer className="workspace-footer">
-            <span>Made for the people who care.</span>
+            <span>Hecho para quienes cuidan. Cada esfuerzo cuenta.</span>
             <span>
-              Private by default · shared when you create a care circle. Reap
-              sandbox · no real money moves.
+              Plan privado hasta que lo compartes con tu círculo.
             </span>
           </footer>
         </main>
@@ -1061,7 +1153,7 @@ export default function CareWorkspace({
         <div className="dialog-body">
           <button
             className="dialog-close"
-            aria-label="Close"
+            aria-label="Cerrar"
             onClick={() => setFlow(null)}
           >
             <X size={21} />
@@ -1077,15 +1169,15 @@ export default function CareWorkspace({
           </span>
           <h2 id="flow-title">
             {flow === "appointment"
-              ? "Plan an appointment"
+              ? "Agendar cita"
               : flow === "expense"
                 ? "Plan a care expense"
-                : `One small step for ${person}`}
+                : `Un pequeño paso para ${person}`}
           </h2>
-          <p>Just the essentials. Your team takes it from here.</p>
+          <p>Lo esencial para que tu equipo pueda acompañarte.</p>
           <form className="simple-form" onSubmit={saveTask}>
             <label>
-              What’s needed?
+              ¿Qué hace falta?
               <input
                 name="title"
                 placeholder={
@@ -1102,7 +1194,7 @@ export default function CareWorkspace({
             </label>
             <div className="form-grid">
               <label>
-                Who’s taking care of it?
+                ¿Quién se encarga?
                 <select name="owner" defaultValue={actor}>
                   {team.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -1113,13 +1205,13 @@ export default function CareWorkspace({
               </label>
               <label>
                 {flow === "appointment"
-                  ? "Appointment date"
-                  : "When? (optional)"}
+                  ? "Fecha de la cita"
+                  : "¿Cuándo? (opcional)"}
                 <input
                   name="date"
                   type="date"
                   required={flow === "appointment"}
-                  defaultValue={view === "calendar" ? selectedDay : ""}
+                  defaultValue={view === "calendar" ? selectedDay : today}
                 />
               </label>
             </div>
@@ -1157,12 +1249,11 @@ export default function CareWorkspace({
             )}
             {flow === "appointment" && (
               <label className="check-label">
-                <input type="checkbox" required /> I’ll confirm the time and
-                instructions with the clinic.
+                <input type="checkbox" required /> Confirmaré la hora y las indicaciones con la clínica.
               </label>
             )}
             <button className="primary-action full-action" type="submit">
-              Add to care plan <Check size={17} />
+              Agregar al plan <Check size={17} />
             </button>
           </form>
         </div>
