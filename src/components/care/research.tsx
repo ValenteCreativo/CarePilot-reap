@@ -1,4 +1,6 @@
 "use client";
+import QuoteDetails from "./quote-details";
+import { careError } from "@/lib/care/presentation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -17,7 +19,7 @@ type Research = {
   checkoutReady: boolean;
 };
 const money = (n: number, c: string) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: c }).format(n) +
+  new Intl.NumberFormat("es-MX", { style: "currency", currency: c }).format(n) +
   " " +
   c;
 export default function CareResearch({
@@ -27,7 +29,7 @@ export default function CareResearch({
   query: string;
   onContinue: (request: string) => void;
 }) {
-  const [query, setQuery] = useState(initialQuery || "Hand soap");
+  const [query, setQuery] = useState(initialQuery || "Jabón de manos");
   const [research, setResearch] = useState<Research | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [variant, setVariant] = useState("");
@@ -78,11 +80,11 @@ export default function CareResearch({
       const result = await r.json();
       if (!r.ok)
         throw new Error(
-          result.message || "Could not confirm this request. Please try again.",
+          result.message || "No se pudo confirmar la solicitud. Inténtalo de nuevo.",
         );
       return result;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Please try again.");
+      setError(careError(e));
       return null;
     } finally {
       inFlight.current = false;
@@ -92,10 +94,9 @@ export default function CareResearch({
   const selected = research?.candidates.find((c) => c.variantId === variant);
   return (
     <div className="supply-explorer">
-      <h3>Find the next thing care needs.</h3>
+      <h3>Encuentra lo que necesitan.</h3>
       <p>
-        Explore real supplier sources and Reap products before signing in. No
-        payment is created here.
+        Consulta fuentes y opciones de compra. Aquí no se realiza ningún pago.
       </p>
       <form
         className="research-search"
@@ -111,7 +112,8 @@ export default function CareResearch({
         }}
       >
         <label className="sr-only" htmlFor="supply-search">
-          Product to research
+
+          Producto para buscar
         </label>
         <Search size={18} />
         <input
@@ -137,11 +139,13 @@ export default function CareResearch({
           ) : (
             <Search size={15} />
           )}{" "}
-          Find supplies
+
+          Buscar insumos
         </button>
       </form>
       <small>
-        Use product names only; leave out personal or medical details.
+
+        Busca por nombre del producto, sin datos personales ni médicos.
       </small>
       {error && (
         <p className="form-error" role="alert">
@@ -151,8 +155,8 @@ export default function CareResearch({
       {research && (
         <>
           <div className="research-result-heading">
-            <h4>Supported Reap products</h4>
-            <span>{research.candidates.length} found</span>
+            <h4>Opciones disponibles</h4>
+            <span>{research.candidates.length}  opciones</span>
           </div>
           <div className="product-grid">
             {research.candidates.map((c) => (
@@ -170,19 +174,20 @@ export default function CareResearch({
                 <strong>{c.name}</strong>
                 <span>{c.merchant}</span>
                 <b>{money(c.price.amount, c.price.currency)}</b>
-                <small>Catalog price · choose to quote</small>
+                <small>Precio de catálogo · selecciona para cotizar</small>
               </button>
             ))}
           </div>
           {!research.candidates.length && (
             <p className="checkout-note">
-              No compatible product confirmed in Reap. Try wipes, hand soap or
-              disposable gloves.
+
+              No se encontró un producto compatible. Prueba con toallitas, jabón de manos o guantes desechables.
             </p>
           )}
           <details className="workflow-details">
             <summary>
-              Supplier research ({research.sources.length} sources)
+
+              Fuentes consultadas ({research.sources.length}  fuentes)
             </summary>
             {research.sources.map((s) => (
               <article className="source-card" key={s.url}>
@@ -190,20 +195,20 @@ export default function CareResearch({
                   {s.title}
                 </a>
                 <p>{s.excerpt}</p>
-                <small>Reference information, not a Reap quote.</small>
+                <small>Información de referencia. El precio final se confirma al cotizar.</small>
               </article>
             ))}
-            {!research.sources.length && <p>No supplier sources confirmed.</p>}
+            {!research.sources.length && <p>Aún no hay fuentes confirmadas.</p>}
             {research.errors.length > 0 && (
-              <p>Services to check: {research.errors.join(", ")}</p>
+              <p>Servicios por confirmar: No se pudieron confirmar todas las fuentes. Puedes repetir la búsqueda.</p>
             )}
           </details>
           {selected && (
             <div className="research-quote">
-              <h4>Get the final price</h4>
+              <h4>Consulta el precio final</h4>
               <p>
-                A real Reap quote includes the final currency and amount. This
-                demo checks a $700 MXN limit.
+
+                La cotización confirma la moneda y el total. Esta prueba tiene un límite de $700 MXN.
               </p>
               <form
                 className="simple-form"
@@ -237,7 +242,8 @@ export default function CareResearch({
                 }}
               >
                 <label>
-                  Email for the quote
+
+                  Correo para la cotización
                   <input
                     name="email"
                     type="email"
@@ -247,17 +253,17 @@ export default function CareResearch({
                 </label>
                 {selected.requiresShipping && (
                   <details className="workflow-details" open>
-                    <summary>Shipping details required</summary>
+                    <summary>Datos de envío</summary>
                     <div className="form-grid">
                       {[
-                        ["firstName", "First name"],
-                        ["lastName", "Last name"],
-                        ["phone", "Phone (+ country code)"],
-                        ["addressLine1", "Address"],
-                        ["city", "City"],
-                        ["region", "State"],
-                        ["postalCode", "Postal code"],
-                        ["country", "Country code"],
+                        ["firstName", "Nombre"],
+                        ["lastName", "Apellidos"],
+                        ["phone", "Teléfono (con código de país)"],
+                        ["addressLine1", "Dirección"],
+                        ["city", "Ciudad"],
+                        ["region", "Estado"],
+                        ["postalCode", "Código postal"],
+                        ["country", "Código del país"],
                       ].map(([key, label]) => (
                         <label key={key}>
                           {label}
@@ -273,19 +279,19 @@ export default function CareResearch({
                   </details>
                 )}
                 <button className="secondary-action" disabled={busy}>
-                  {busy ? "Getting quote…" : "Get Reap quote"}{" "}
+                  {busy ? "Solicitando cotización…" : "Solicitar cotización de prueba"}{" "}
                   <ArrowRight size={15} />
                 </button>
               </form>
               <small>
-                Email and shipping details are shared only with Reap for the
-                quote.
+
+                El correo y la dirección se comparten solo con el proveedor para cotizar.
               </small>
             </div>
           )}
           {quote && (
             <div className="quote-total">
-              <span>Confirmed quote from Reap</span>
+              <span>Cotización del proveedor de compras</span>
               <h4>{selected?.name}</h4>
               <strong>
                 {money(
@@ -294,51 +300,43 @@ export default function CareResearch({
                 )}
               </strong>
               <small>
-                Expires {new Date(quote.expiresAt).toLocaleString("en-US")}
+
+                Vence {new Date(quote.expiresAt).toLocaleString("es-MX")}
               </small>
               <details className="workflow-details">
-                <summary>Price breakdown & shipping</summary>
-                <pre>
-                  {JSON.stringify(
-                    {
-                      breakdown: quote.amountBreakdown,
-                      shipping: quote.shippingOptions,
-                    },
-                    null,
-                    2,
-                  )}
-                </pre>
+                <summary>Desglose y envío</summary>
+                <QuoteDetails quote={quote} />
               </details>
               {quote.amountBreakdown.finalAmount.currency !== "MXN" ||
               quote.amountBreakdown.finalAmount.amount > 700 ? (
                 <p className="checkout-note">
-                  This quote is outside the demo’s $700 MXN limit or uses a
-                  different currency. Purchase is blocked.
+
+                  La cotización supera el límite de $700 MXN o usa otra moneda. No se puede continuar con la compra.
                 </p>
               ) : (
                 <>
                   <p className="quote-next">
-                    To purchase, sign in and confirm the care agreement. The
-                    authenticated flow gets a fresh quote for approval.
+
+                    Para continuar, ingresa y confirma el acuerdo de cuidado. Revisarás una nueva cotización antes de autorizar.
                   </p>
                   <button
                     className="primary-action"
                     disabled={busy || !research.checkoutReady}
                     onClick={() =>
                       onContinue(
-                        `Please research ${selected?.name || query}, coordinated by Guille, with a maximum budget of 700 MXN. I am the funder.`,
+                        `Busca ${selected?.name || query}. Guille coordina y yo reviso un presupuesto máximo de 700 MXN.`,
                       )
                     }
                   >
-                    Sign in to prepare checkout <ShieldCheck size={15} />
+
+                    Ingresar para preparar la compra <ShieldCheck size={15} />
                   </button>
                 </>
               )}
               {!research.checkoutReady && (
                 <p className="checkout-note">
-                  Checkout setup is incomplete. The account database and secure
-                  return URL must be configured; research and quotes remain
-                  available.
+
+                  Las compras aún no están disponibles. Puedes seguir consultando productos y cotizaciones.
                 </p>
               )}
             </div>
@@ -351,11 +349,12 @@ export default function CareResearch({
           onClick={() =>
             onContinue(
               initialQuery ||
-                `Research ${query}, coordinated by Guille, maximum budget 700 MXN.`,
+                `Busca ${query}. Guille coordina, con un presupuesto máximo de 700 MXN.`,
             )
           }
         >
-          Already know what you need? Sign in to prepare checkout{" "}
+
+          ¿Ya sabes qué necesitas? Ingresa para preparar la compra{" "}
           <ArrowRight size={14} />
         </button>
       )}

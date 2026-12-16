@@ -1,4 +1,5 @@
 "use client";
+import { careError } from "@/lib/care/presentation";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
@@ -26,6 +27,7 @@ type Message = {
 };
 type Props = {
   active?: boolean;
+  historyKey: string;
   person: string;
   actor: string;
   today: string;
@@ -41,6 +43,7 @@ const suggestions = [
 ];
 export default function CareChat({
   active = false,
+  historyKey,
   person,
   actor,
   today,
@@ -58,6 +61,7 @@ export default function CareChat({
         "Hola, soy Quak 👋 Estoy aquí para acompañarte. Cuéntame qué necesitan hoy y preparemos el siguiente paso: organizar citas, repartir tareas o investigar productos y precios.",
     },
   ]);
+  const [loadedHistoryKey, setLoadedHistoryKey] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -66,6 +70,35 @@ export default function CareChat({
   const input = useRef<HTMLTextAreaElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
+  useEffect(() => {
+    let restored: Message[] = [];
+    try {
+      const value: unknown = JSON.parse(sessionStorage.getItem(`carepilot-quak:${historyKey}`) || "null");
+      if (Array.isArray(value) && value.length <= 60 && value.every((item) =>
+        item && typeof item === "object" && (item.role === "user" || item.role === "assistant") &&
+        typeof item.content === "string" && item.content.length > 0 && item.content.length <= 4000)) {
+        restored = value.map((item) => ({ id: crypto.randomUUID(), role: item.role, content: item.content }));
+      }
+    } catch { /* Storage is optional; never block a conversation. */ }
+    const frame = requestAnimationFrame(() => {
+    setMessages(restored.length ? restored : [{ id: "welcome", role: "assistant", content: "Hola, soy Quak 👋 ¿Qué necesitan organizar hoy?" }]);
+    setLoadedHistoryKey(historyKey);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [historyKey]);
+  useEffect(() => {
+    if (loadedHistoryKey !== historyKey) return;
+    try {
+      sessionStorage.setItem(`carepilot-quak:${historyKey}`, JSON.stringify(messages.slice(-60).map(({ role, content }) => ({ role, content }))));
+    } catch { /* The current conversation remains available in memory. */ }
+  }, [messages, historyKey, loadedHistoryKey]);
+  function resetConversation() {
+    if (inFlight.current) return;
+    setMessages([{ id: "welcome", role: "assistant", content: "Hola, soy Quak 👋 ¿Qué necesitan organizar hoy?" }]);
+    setText("");
+    setError("");
+    try { sessionStorage.removeItem(`carepilot-quak:${historyKey}`); } catch { /* Optional storage. */ }
+  }
   useEffect(() => {
     if (open) panel.current?.showModal();
     else panel.current?.close();
@@ -96,6 +129,7 @@ export default function CareChat({
     setMessages(next);
     try {
       const response = await fetch("/api/care/chat", {
+        signal: AbortSignal.timeout(50_000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -120,7 +154,7 @@ export default function CareChat({
       });
       const result = await response.json();
       if (!response.ok)
-        throw new Error(result.error || "We could not connect with Quak.");
+        throw new Error(result.error || "No pudimos conectar con Quak.");
       const reply = result as CareChatResponse;
       setMessages((current) => [
         ...current.map((m) =>
@@ -138,7 +172,9 @@ export default function CareChat({
       ]);
     } catch (failure) {
       setError(
-        failure instanceof Error ? failure.message : "Please try again.",
+        failure instanceof Error && (failure.name === "TimeoutError" || failure.name === "AbortError")
+          ? "Quak está tardando más de lo habitual. Tu mensaje está listo para reintentar."
+          : careError(failure, "No pudimos conectar con Quak. Tu mensaje sigue listo para reintentar."),
       );
       setText(message);
     } finally {
@@ -147,12 +183,20 @@ export default function CareChat({
       input.current?.focus();
     }
   }
+  useEffect(() => {
+    if (!open || !window.visualViewport) return;
+    const viewport = window.visualViewport;
+    const resize = () => panel.current?.style.setProperty("--quak-available-height", `${Math.max(260, viewport.height - 12)}px`);
+    resize();
+    viewport.addEventListener("resize", resize);
+    return () => viewport.removeEventListener("resize", resize);
+  }, [open]);
   function close() {
     setOpen(false);
     launcher.current?.focus();
   }
   const name = (id: string) =>
-    team.find((m) => m.id === id)?.name || "To assign";
+    team.find((m) => m.id === id)?.name || "Por asignar";
   return (
     <>
       <section className="cuak-banner">
@@ -167,9 +211,9 @@ export default function CareChat({
         </div>
         <div className="quak-welcome">
           <span className="eyebrow">TU COMPAÑERO DE CUIDADO</span>
-          <h2>Un respiro. Quak está contigo.</h2>
+          <h2>¿Lo organizamos juntos?</h2>
           <p>
-            Organicemos juntos el siguiente paso. Citas, pendientes y responsabilidades, en una conversación.
+            Quak te ayuda a encontrar el siguiente paso.
           </p>
           <button
             ref={launcher}
@@ -212,6 +256,7 @@ export default function CareChat({
             <X size={21} />
           </button>
         </header>
+        <button className="text-action quak-reset" disabled={busy} onClick={resetConversation}>Nueva conversación</button>
         <div
           className="cuak-conversation"
           role="log"
@@ -223,14 +268,14 @@ export default function CareChat({
           </div>
           {messages.map((m) => (
             <article key={m.id} className={`cuak-message cuak-${m.role}`}>
-              <small>{m.role === "assistant" ? "Quak" : "You"}</small>
+              <small>{m.role === "assistant" ? "Quak" : "Tú"}</small>
               <p>{m.content}</p>
               {m.shopping && (
                 <div className="cuak-shopping">
-                  {m.shoppingError && <p role="status">{m.shoppingError}</p>}
+                  {m.shoppingError && <p role="status">{careError(m.shoppingError, "No pudimos completar la búsqueda. Puedes cambiar los términos e intentarlo de nuevo.")}</p>}
                   {m.research && (
                     <>
-                      <strong>Real research · {m.research.query}</strong>
+                      <strong>Fuentes consultadas · {m.research.query}</strong>
                       {m.research.sources.map((source) => (
                         <div key={source.url}>
                           <a
@@ -243,31 +288,31 @@ export default function CareChat({
                           <p>{source.excerpt.slice(0, 280)}</p>
                           <small>
                             {new Date(source.consultedAt).toLocaleString(
-                              "en-US",
+                              "es-MX",
                             )}
                           </small>
                           {source.prices.map((price, i) => (
                             <p key={i}>
                               {price.evidence} ·{" "}
-                              {price.currency || "currency not confirmed"} ·
-                              reference
+                              {price.currency || "moneda sin confirmar"} ·
+                              referencia
                             </p>
                           ))}
                         </div>
                       ))}
-                      <strong>Reap catalog</strong>
+                      <strong>Opciones disponibles</strong>
                       {m.research.candidates.map((candidate) => (
                         <p key={candidate.variantId}>
                           {candidate.name} · {candidate.merchant} ·{" "}
                           {candidate.price.amount} {candidate.price.currency}{" "}
-                          (catalog, quote pending)
+                          (precio de catálogo; por confirmar)
                         </p>
                       ))}
                       {!m.research.candidates.length && (
-                        <p>No compatible product confirmed with Reap.</p>
+                        <p>No se confirmaron productos disponibles.</p>
                       )}
                       {m.research.errors.length > 0 && (
-                        <p>Pending services: {m.research.errors.join(", ")}</p>
+                        <p>Información pendiente: {m.research.errors.join(", ")}</p>
                       )}
                     </>
                   )}
@@ -287,18 +332,17 @@ export default function CareChat({
                       onShop(m.shopping!.query);
                     }}
                   >
-                    Find & quote in payments ↗
+                    Ver opciones de compra ↗
                   </button>
                   <small>
-                    The purchase requires your authorization and verified
-                    identity.
+                    Toda compra requiere tu autorización.
                   </small>
                 </div>
               )}
               {!!m.actions?.length && (
                 <div className="cuak-actions">
                   <span className="cuak-eyebrow">
-                    {m.applied ? "CHANGES APPLIED" : "PROPOSAL FOR YOUR PLAN"}
+                    {m.applied ? "CAMBIOS APLICADOS" : "PROPUESTA PARA TU PLAN"}
                   </span>
                   {m.actions.map((action, i) => (
                     <div className="cuak-action" key={i}>
@@ -312,7 +356,7 @@ export default function CareChat({
                       <div>
                         <strong>
                           {action.type === "rename_person"
-                            ? `Caring for ${action.title}`
+                            ? `Cuidando a ${action.title}`
                             : action.title}
                         </strong>
                         {action.type !== "rename_person" && (
@@ -320,16 +364,15 @@ export default function CareChat({
                             {name(action.owner)} ·{" "}
                             {action.date ||
                               action.due ||
-                              "Date to be confirmed"}
+                              "Fecha por confirmar"}
                             {action.budget !== null &&
-                              ` · Up to $${action.budget} MXN · covered by ${name(action.payer)}`}
+                              ` · Hasta $${action.budget} MXN · a cargo de ${name(action.payer)}`}
                           </span>
                         )}
                         <small>{action.reason}</small>
                         {action.clinical && (
                           <small>
-                            Confirm the instruction and availability with the
-                            healthcare professional.
+                            Confirma las indicaciones y disponibilidad con el profesional de salud.
                           </small>
                         )}
                       </div>
@@ -337,10 +380,10 @@ export default function CareChat({
                   ))}
                   {m.applied ? (
                     <p className="cuak-applied">
-                      <Check size={16} /> Done, it now appears in your space.
+                      <Check size={16} /> Listo, ya aparece en tu plan.
                     </p>
                   ) : m.dismissed ? (
-                    <small>Proposal replaced by your next message.</small>
+                    <small>Esta propuesta fue descartada.</small>
                   ) : (
                     <>
                       <button
@@ -358,11 +401,11 @@ export default function CareChat({
                             );
                           } else
                             setError(
-                              "The team or the plan changed. Ask Quak to update the proposal.",
+                              "El equipo o el plan cambió. Pide a Quak actualizar la propuesta.",
                             );
                         }}
                       >
-                        Apply to plan <Check size={16} />
+                        Aplicar al plan <Check size={16} />
                       </button>
                       <button
                         className="text-action"
@@ -377,7 +420,7 @@ export default function CareChat({
                           )
                         }
                       >
-                        Dismiss
+                        Descartar
                       </button>
                     </>
                   )}
@@ -387,8 +430,7 @@ export default function CareChat({
           ))}
           {busy && (
             <div className="cuak-thinking" role="status">
-              <LoaderCircle size={17} className="care-spin" /> Quak is
-              organizing the next steps…
+              <LoaderCircle size={17} className="care-spin" /> Quak está organizando los siguientes pasos…
             </div>
           )}
           <div ref={end} />

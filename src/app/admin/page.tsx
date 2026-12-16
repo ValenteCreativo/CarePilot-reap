@@ -1,6 +1,6 @@
 import CareWorkspace from "@/components/care/workspace";
 import "./care.css";
-export const metadata = { title: "Your care workspace · CarePilot" };
+export const metadata = { title: "Tu espacio de cuidado · CarePilot" };
 export default async function AdminPage({
   searchParams,
 }: {

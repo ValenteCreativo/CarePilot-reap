@@ -1,4 +1,5 @@
 "use client";
+import { careError } from "@/lib/care/presentation";
 import { useEffect, useRef, useState } from "react";
 import { Users, Check, Copy, ArrowRight } from "lucide-react";
 import type { CircleState } from "@/lib/care-circle/schema";
@@ -23,7 +24,7 @@ async function api(path: string, payload?: unknown) {
       : { cache: "no-store" },
   );
   const d = await r.json();
-  if (!r.ok) throw new Error(d.message || "Could not sync.");
+  if (!r.ok) throw new Error(careError(d.message, "No fue posible sincronizar."));
   return d;
 }
 export default function CareCircle({
@@ -69,10 +70,14 @@ export default function CareCircle({
     if (!loaded) return;
     let stopped = false;
     const token = new URL(location.href).searchParams.get("invite");
-    if (token) {
-      setInvite(token);
-      setOnboard(true);
-    } else if (!localStorage.getItem("carepilot-onboarded")) setOnboard(true);
+    const onboardingFrame = requestAnimationFrame(() => {
+      if (token) {
+        setInvite(token);
+        setOnboard(true);
+      } else {
+        try { if (!localStorage.getItem("carepilot-onboarded")) setOnboard(true); } catch { setOnboard(true); }
+      }
+    });
     const refresh = async () => {
       if (working.current) return;
       try {
@@ -93,6 +98,7 @@ export default function CareCircle({
     window.addEventListener("carepilot-session", refresh);
     return () => {
       stopped = true;
+      cancelAnimationFrame(onboardingFrame);
       window.removeEventListener("carepilot-session", refresh);
     };
     // Initial shared snapshot is loaded once; subsequent snapshots use revision polling.
@@ -122,7 +128,7 @@ export default function CareCircle({
           setError("");
         } else {
           const d = await api(`/api/care/circle?id=${c.id}`);
-          if (!d.circle) throw new Error("Care circle unavailable.");
+          if (!d.circle) throw new Error("El círculo no está disponible en este momento.");
           if (JSON.stringify(latest.current) === ack.current) {
             if (d.circle.revision !== c.revision) accept(d.circle);
             else if (
@@ -136,7 +142,7 @@ export default function CareCircle({
           setStatus("Plan compartido · actualizado");
         }
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Sync unavailable.");
+        setError(careError(e, "No se pudo sincronizar. Tus cambios siguen en este dispositivo."));
         setStatus("Cambios guardados en este dispositivo · sin sincronizar");
       } finally {
         working.current = false;
@@ -172,8 +178,8 @@ export default function CareCircle({
         });
         id = d.id;
       } else {
-        const person = String(f.get("person") || "Mom");
-        const title = String(f.get("need") || "Check in together");
+        const person = String(f.get("person") || "Mamá");
+        const title = String(f.get("need") || "Acompañarnos en equipo");
         const task = {
           id: crypto.randomUUID(),
           title,
@@ -186,11 +192,11 @@ export default function CareCircle({
           payer: "vale",
           budget: null,
           date: new Date().toLocaleDateString("en-CA"),
-          due: "Today",
+          due: "Hoy",
           clinical: /schedule|appointment|therapy|visit/i.test(title),
           approval: "pending",
           completed: false,
-          evidence: "Added during first-time setup.",
+          evidence: "Agregado al crear el círculo.",
           inference: "",
         };
         const d = await api("/api/care/circle", {
@@ -209,9 +215,9 @@ export default function CareCircle({
       localStorage.setItem("carepilot-onboarded", "true");
       setOnboard(false);
       setInvite("");
-      history.replaceState(null, "", "/admin?view=overview");
+      history.replaceState(null, "", "/app?view=overview");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not start your circle.");
+      setError(careError(e, "No fue posible iniciar tu círculo."));
     } finally {
       setBusy(false);
       working.current = false;
@@ -227,7 +233,7 @@ export default function CareCircle({
       });
       setLink(location.origin + d.path);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No fue posible crear la invitación.");
+      setError(careError(e, "No fue posible crear la invitación."));
     } finally {
       setBusy(false);
     }

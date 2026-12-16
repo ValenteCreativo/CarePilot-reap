@@ -1,4 +1,6 @@
 "use client";
+import QuoteDetails from "./quote-details";
+import { careError, careStatus } from "@/lib/care/presentation";
 import { useCallback, useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -20,15 +22,15 @@ type PublicRun = Omit<Run, "operations"> & {
   operations: Record<string, { state: string; code?: string }>;
 };
 const defaultInstruction =
-  "My mom needs care supplies for this week. Research options, assign the purchase to Guille and prepare a $700 MXN budget that I can approve";
+  "Necesitamos insumos de cuidado para esta semana. Busca opciones; Guille coordina y yo reviso un presupuesto máximo de $700 MXN.";
 const money = (amount: number, currency: string) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency }).format(
+  new Intl.NumberFormat("es-MX", { style: "currency", currency }).format(
     amount,
   ) +
   " " +
   currency;
 const date = (value: string) =>
-  new Date(value).toLocaleString("en-US", { timeZone: "America/Mexico_City" });
+  new Date(value).toLocaleString("es-MX", { timeZone: "America/Mexico_City" });
 export default function CareAgent({
   instruction = "",
   productQuery = "",
@@ -79,7 +81,7 @@ export default function CareAgent({
     const result = await response.json();
     if (!response.ok)
       throw new Error(
-        `${result.message || "The operation was not confirmed."} [${result.error || response.status}]`,
+        careError(result.message),
       );
     return result;
   }, []);
@@ -112,9 +114,7 @@ export default function CareAgent({
           } catch (e) {
             if (active)
               setError(
-                e instanceof Error
-                  ? e.message
-                  : "Could not restore the purchase.",
+                careError(e, "No se pudo recuperar la compra."),
               );
           }
         }
@@ -160,7 +160,7 @@ export default function CareAgent({
       return result;
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : "The operation was not confirmed.",
+        careError(e),
       );
       return null;
     } finally {
@@ -189,11 +189,11 @@ export default function CareAgent({
       setCurrency("SGD");
       setBudget(50);
       setText(
-        "I fund and authorize a maximum budget of 50 SGD for hand soap. Guille coordinates the purchase.",
+        "Autorizo un presupuesto máximo de 50 SGD para jabón de manos. Guille coordina la compra.",
       );
       window.dispatchEvent(new Event("carepilot-session"));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Demo unavailable.");
+      setError(careError(e));
     } finally {
       setBusy(false);
     }
@@ -231,7 +231,7 @@ export default function CareAgent({
         } catch (e) {
           if (!stopped)
             setError(
-              e instanceof Error ? e.message : "We are still verifying.",
+              careError(e),
             );
           return;
         }
@@ -265,13 +265,13 @@ export default function CareAgent({
                 ? 5
                 : 6;
   const steps = [
-    showSignIn ? "Sign in" : "Explore",
-    "Describe",
-    "Review",
-    "Quote",
-    "Card",
-    "Approve",
-    "Result",
+    showSignIn ? "Ingresar" : "Explorar",
+    "Describir",
+    "Revisar",
+    "Cotizar",
+    "Tarjeta",
+    "Autorizar",
+    "Resultado",
   ];
   const quoteAmount = run?.quote?.amountBreakdown.finalAmount;
   return (
@@ -281,12 +281,12 @@ export default function CareAgent({
           <ShieldCheck size={23} />
         </span>
         <div>
-          <span className="eyebrow">QUAK + REAP · SANDBOX PURCHASE</span>
-          <h2 id="payment-title">From a care need to a confirmed order.</h2>
-          <p>One guided flow. You stay in control of the budget.</p>
+          <span className="eyebrow">COMPRAS · SOLO PRUEBAS</span>
+          <h2 id="payment-title">Explora una compra de prueba.</h2>
+          <p>Sin movimientos de dinero ni entregas. Tú revisas cada paso.</p>
         </div>
       </div>
-      <ol className="checkout-progress" aria-label="Purchase progress">
+      <ol className="checkout-progress" aria-label="Progreso de la compra">
         {steps.map((label, i) => (
           <li
             key={label}
@@ -305,15 +305,15 @@ export default function CareAgent({
       )}
       {busy && (
         <p className="operation-status" role="status">
-          <LoaderCircle size={17} className="care-spin" /> Working on this step.
-          Please keep this window open.
+          <LoaderCircle size={17} className="care-spin" />  Estamos preparando este paso. Mantén abierta esta ventana.
         </p>
       )}
       {identity && (
         <div className="verified-identity">
           <ShieldCheck size={14} />
           <span>
-            Purchases authorized by <strong>{identity.name}</strong>
+
+            Compras autorizadas por <strong>{identity.name}</strong>
           </span>
           <button
             className="text-action"
@@ -329,7 +329,8 @@ export default function CareAgent({
               window.history.replaceState(null, "", "/admin?view=payments");
             }}
           >
-            New request
+
+            Nueva solicitud
           </button>
           <button
             className="text-action"
@@ -342,29 +343,29 @@ export default function CareAgent({
                   method: "DELETE",
                 });
                 if (!response.ok)
-                  throw new Error("Sign out could not be confirmed.");
+                  throw new Error("No se pudo cerrar la sesión.");
                 setIdentity(null);
                 setRun(null);
                 setDraft(null);
                 window.history.replaceState(null, "", "/admin?view=payments");
               } catch (e) {
-                setError(e instanceof Error ? e.message : "Please try again.");
+                setError(careError(e));
               } finally {
                 setBusy(false);
               }
             }}
           >
-            Sign out
+
+            Cerrar sesión
           </button>
         </div>
       )}
       {!identity && demoEnabled && (
         <div className="demo-access">
           <div>
-            <strong>Try one complete purchase</strong>
+            <strong>Explorar compra de prueba</strong>
             <p>
-              A private judge session. Real Reap sandbox calls, test card, no
-              money charged.
+              Perfil ficticio para probar el flujo. Usa únicamente datos de prueba; no se cobra ni se entrega ningún producto.
             </p>
           </div>
           <button
@@ -372,7 +373,7 @@ export default function CareAgent({
             disabled={busy}
             onClick={startDemo}
           >
-            Start checkout demo <ArrowRight size={16} />
+            Abrir prueba de compra <ArrowRight size={16} />
           </button>
         </div>
       )}
@@ -389,14 +390,14 @@ export default function CareAgent({
         <div className="checkout-step">
           <div className="step-intro">
             <LockKeyhole size={26} />
-            <h3>Let’s keep your purchases personal.</h3>
+            <h3>Tus compras, bajo tu control.</h3>
             <p>
-              Sign in with your CarePilot account to research and approve a
-              purchase. The family selector only changes the care plan.
+
+              Ingresa a tu cuenta para revisar y autorizar una compra. Elegir un familiar solo cambia el plan de cuidado.
             </p>
           </div>
           {!sessionLoaded ? (
-            <p role="status">Checking your account…</p>
+            <p role="status">Revisando tu cuenta…</p>
           ) : (
             <form
               className="simple-form login-form"
@@ -423,9 +424,7 @@ export default function CareAgent({
                   }
                 } catch (err) {
                   setError(
-                    err instanceof Error
-                      ? err.message
-                      : "Identity could not be validated.",
+                    careError(err, "No se pudo validar tu identidad."),
                   );
                 } finally {
                   setBusy(false);
@@ -433,7 +432,8 @@ export default function CareAgent({
               }}
             >
               <label>
-                Email
+
+                Correo electrónico
                 <input
                   name="email"
                   type="email"
@@ -443,17 +443,19 @@ export default function CareAgent({
                 />
               </label>
               <label>
-                Password
+
+                Contraseña
                 <input
                   name="password"
                   type="password"
                   autoComplete="current-password"
                   required
-                  placeholder="Your CarePilot password"
+                  placeholder="Tu contraseña de CarePilot"
                 />
               </label>
               <button className="primary-action" disabled={busy}>
-                Sign in to continue <ArrowRight size={16} />
+
+                Ingresar para continuar <ArrowRight size={16} />
               </button>
             </form>
           )}
@@ -462,24 +464,23 @@ export default function CareAgent({
             disabled={busy}
             onClick={() => setShowSignIn(false)}
           >
-            ← Back to product research
+
+            ← Volver a la búsqueda
           </button>
           <p className="checkout-footnote">
-            <ShieldCheck size={14} /> Cards and approval codes stay on Reap’s
-            secure hosted page.
+            <ShieldCheck size={14} />  Los datos de tarjeta y códigos se ingresan únicamente en la página segura del proveedor.
           </p>
         </div>
       )}
       {step === 1 && (
         <div className="checkout-step">
-          <h3>What needs restocking?</h3>
+          <h3>¿Qué hace falta reponer?</h3>
           {demoEnabled && (
             <div className="demo-access">
-              <strong>Ready-to-record sandbox purchase</strong>
+              <strong>Un ejemplo para explorar</strong>
               <p>
-                Hand soap from Spectrum Store. You authorize a SGD50 ceiling;
-                the final quote includes shipping. Reap simulates the merchant
-                order after test-card approval.
+
+                Prueba con jabón de manos y un límite de 50 dólares de Singapur. La cotización incluye envío; el pedido es simulado.
               </p>
               <button
                 className="primary-action"
@@ -495,21 +496,22 @@ export default function CareAgent({
                       payer: "self",
                       budget: { amount: 50, currency: "SGD" },
                       tasks: [
-                        "Restock hand soap",
-                        "Guille coordinates; I review and authorize the final quote",
+                        "Reponer jabón de manos",
+                        "Guille coordina; yo reviso y autorizo la cotización final",
                       ],
                       clarification: null,
                     },
                   });
                 }}
               >
-                Use hand soap demo · SGD50 limit <ArrowRight size={16} />
+
+                Usar ejemplo de jabón · límite de 50 SGD <ArrowRight size={16} />
               </button>
             </div>
           )}
           <p>
-            Quak prepares the plan and checks supplier sources and the supported
-            Reap catalog.
+
+            Quak prepara el plan y consulta las opciones del catálogo disponible.
           </p>
           <form
             className="simple-form"
@@ -519,7 +521,8 @@ export default function CareAgent({
             }}
           >
             <label>
-              Describe the need
+
+              Describe lo que necesitan
               <textarea
                 value={text}
                 onChange={(e) => setText(e.target.value)}
@@ -529,19 +532,20 @@ export default function CareAgent({
               />
             </label>
             <button className="primary-action" disabled={busy}>
-              <Sparkles size={16} /> Research with Quak
+              <Sparkles size={16} />  Buscar con Quak
             </button>
           </form>
           <details className="workflow-details">
-            <summary>Prefer to choose the supplies yourself?</summary>
+            <summary>¿Prefieres elegir los insumos?</summary>
             <p>
-              Set the plan yourself, then research real suppliers and the Reap
-              catalog.
+
+              Define el plan y después consulta las opciones de compra.
             </p>
             <div className="simple-form">
               <div className="form-grid">
                 <label>
-                  Supply
+
+                  Insumo
                   <select
                     value={manualCategory}
                     onChange={(e) => {
@@ -551,13 +555,14 @@ export default function CareAgent({
                       setManual(false);
                     }}
                   >
-                    <option value="soap">Hand soap</option>
-                    <option value="wipes">Hygiene wipes</option>
-                    <option value="gloves">Disposable gloves</option>
+                    <option value="soap">Jabón de manos</option>
+                    <option value="wipes">Toallitas de higiene</option>
+                    <option value="gloves">Guantes desechables</option>
                   </select>
                 </label>
                 <label>
-                  Budget limit ({currency})
+
+                  Presupuesto máximo ({currency})
                   <input
                     type="number"
                     value={budget}
@@ -571,7 +576,8 @@ export default function CareAgent({
                 </label>
               </div>
               <label>
-                Budget currency
+
+                Moneda del presupuesto
                 <select
                   value={currency}
                   onChange={(e) => {
@@ -579,13 +585,14 @@ export default function CareAgent({
                     setManual(false);
                   }}
                 >
-                  <option value="SGD">SGD · Singapore dollar</option>
-                  <option value="MXN">MXN · Mexican peso</option>
-                  <option value="USD">USD · US dollar</option>
+                  <option value="SGD">SGD · Dólar de Singapur</option>
+                  <option value="MXN">MXN · Peso mexicano</option>
+                  <option value="USD">USD · Dólar estadounidense</option>
                 </select>
               </label>
               <label>
-                Who coordinates the purchase?
+
+                ¿Quién coordina la compra?
                 <select
                   value={responsible}
                   onChange={(e) => {
@@ -603,7 +610,8 @@ export default function CareAgent({
                   checked={manual}
                   onChange={(e) => setManual(e.target.checked)}
                 />{" "}
-                I confirm this supply, coordinator and budget for review.
+
+                Confirmo el insumo, la persona responsable y el presupuesto para revisarlos.
               </label>
               <button
                 className="secondary-action"
@@ -618,7 +626,7 @@ export default function CareAgent({
                       payer: "self",
                       budget: { amount: budget, currency },
                       tasks: [
-                        "Review hygiene supplies for this week",
+                        "Revisar insumos de higiene para esta semana",
                         `${responsible} coordinates the purchase after my authorization`,
                       ],
                       clarification: null,
@@ -626,7 +634,8 @@ export default function CareAgent({
                   })
                 }
               >
-                Research my selection <ArrowRight size={15} />
+
+                Buscar estas opciones <ArrowRight size={15} />
               </button>
             </div>
           </details>
@@ -634,10 +643,10 @@ export default function CareAgent({
       )}
       {step === 2 && proposal && draft && (
         <div className="checkout-step">
-          <h3>A plan you can review.</h3>
+          <h3>Un plan para revisar.</h3>
           <div className="agreement-summary">
             <div>
-              <span>Budget limit</span>
+              <span>Presupuesto máximo</span>
               <strong>
                 {money(
                   proposal.intent.budget.amount,
@@ -646,11 +655,11 @@ export default function CareAgent({
               </strong>
             </div>
             <div>
-              <span>Coordinates</span>
+              <span>Coordina</span>
               <strong>{proposal.intent.responsible}</strong>
             </div>
             <div>
-              <span>Approves payment</span>
+              <span>Autoriza el pago</span>
               <strong>{identity?.name}</strong>
             </div>
           </div>
@@ -662,7 +671,7 @@ export default function CareAgent({
               </li>
             ))}
           </ul>
-          <h4>Available through Reap</h4>
+          <h4>Disponible en el catálogo</h4>
           {proposal.candidates.length ? (
             <div className="product-grid">
               {proposal.candidates.map((c) => (
@@ -671,25 +680,27 @@ export default function CareAgent({
                   <strong>{c.name}</strong>
                   <span>{c.merchant}</span>
                   <b>{money(c.price.amount, c.price.currency)}</b>
-                  <small>Catalog price · final total pending</small>
+                  <small>Precio de catálogo · total por confirmar</small>
                 </article>
               ))}
             </div>
           ) : (
             <p className="checkout-note">
-              No compatible product found in Reap. You can save the plan, but
-              checkout needs a supported product.
+
+              No se encontró un producto compatible. Puedes guardar el plan y buscar otra opción antes de comprar.
             </p>
           )}
           <details className="workflow-details">
             <summary>
-              Supplier sources & research details ({proposal.sources.length})
+
+              Fuentes y detalles de la búsqueda ({proposal.sources.length})
             </summary>
             <p>
-              Reference prices are separate from a Reap quote.{" "}
+
+              Los precios de referencia pueden cambiar al solicitar una cotización.{" "}
               {proposal.origin === "human"
-                ? "This plan was prepared by you."
-                : "This plan was interpreted by the AI."}
+                ? "Tú preparaste este plan."
+                : "Quak preparó esta propuesta. Revísala antes de continuar."}
             </p>
             {proposal.sources.map((source) => (
               <article className="source-card" key={source.url}>
@@ -697,11 +708,11 @@ export default function CareAgent({
                   {source.title}
                 </a>
                 <p>{source.excerpt}</p>
-                <small>Checked {date(source.consultedAt)}</small>
+                <small>Consultado {date(source.consultedAt)}</small>
               </article>
             ))}
             {proposal.blockers.length > 0 && (
-              <p>Services to check: {proposal.blockers.join(", ")}</p>
+              <p>Servicios por confirmar: No se pudieron confirmar todas las fuentes. Puedes revisar las opciones disponibles o repetir la búsqueda.</p>
             )}
           </details>
           <label className="check-label">
@@ -710,8 +721,8 @@ export default function CareAgent({
               checked={agreementConsent}
               onChange={(e) => setAgreementConsent(e.target.checked)}
             />{" "}
-            I reviewed the responsibilities and budget. Save this plan without
-            authorizing payment.
+
+            Revisé las responsabilidades y el presupuesto. Guardar el plan no autoriza un pago.
           </label>
           <div className="workflow-actions">
             <button
@@ -721,14 +732,16 @@ export default function CareAgent({
                 command({ action: "confirm", ...draft, confirmed: true })
               }
             >
-              Save & continue <ArrowRight size={16} />
+
+              Guardar y continuar <ArrowRight size={16} />
             </button>
             <button
               className="text-action"
               disabled={busy}
               onClick={() => setDraft(null)}
             >
-              Edit the request
+
+              Editar solicitud
             </button>
           </div>
         </div>
@@ -737,22 +750,22 @@ export default function CareAgent({
         <div className="checkout-step">
           <div className="step-intro">
             <CreditCard size={26} />
-            <h3>Your card, securely linked.</h3>
+            <h3>Vincula tu tarjeta de prueba.</h3>
             <p className="checkout-note">
-              Use Chrome or Safari with passkeys enabled. The in-app browser
-              cannot complete Reap’s device verification. Never enter a real
-              card in this demo.
+
+              Usa Chrome o Safari con las claves de acceso activadas para verificar el dispositivo. Utiliza únicamente tarjetas de prueba.
             </p>
             <p>
-              Register your card on Reap’s hosted page, then return here to
-              check its status. Linking a card does not authorize a purchase.
+
+              Registra la tarjeta de prueba en la página del proveedor y vuelve para consultar su estado. Vincularla no autoriza una compra.
             </p>
           </div>
           {run.quote && (
             <div className="quote-total">
               <div>
                 <span>
-                  Reap quote ready · expires {date(run.quote.expiresAt)}
+
+                  Cotización disponible · vence {date(run.quote.expiresAt)}
                 </span>
                 <h4>{run.selected?.name}</h4>
               </div>
@@ -765,8 +778,8 @@ export default function CareAgent({
             </div>
           )}
           <div className="payment-status">
-            <span>Card status</span>
-            <strong>{run.enrollment?.status || "Not registered"}</strong>
+            <span>Estado de la tarjeta</span>
+            <strong>{careStatus(run.enrollment?.status)}</strong>
           </div>
           <div className="workflow-actions">
             {!run.enrollment ||
@@ -776,7 +789,8 @@ export default function CareAgent({
                 disabled={busy}
                 onClick={() => command({ action: "enroll", runId: run.id })}
               >
-                Link card with Reap <ArrowRight size={16} />
+
+                Vincular tarjeta de prueba <ArrowRight size={16} />
               </button>
             ) : (
               <>
@@ -786,7 +800,8 @@ export default function CareAgent({
                     href={run.enrollment.nextAction.url}
                     rel="noopener noreferrer"
                   >
-                    Continue securely on Reap ↗
+
+                    Continuar en la página segura ↗
                   </a>
                 )}
                 <button
@@ -796,7 +811,8 @@ export default function CareAgent({
                     command({ action: "sync-enrollment", runId: run.id })
                   }
                 >
-                  Check card status
+
+                  Consultar estado de la tarjeta
                 </button>
               </>
             )}
@@ -812,30 +828,33 @@ export default function CareAgent({
             setRun({ ...run, quote: undefined, approval: undefined });
           }}
         >
-          Refresh the quote before continuing
+
+          Actualiza la cotización para continuar
         </button>
       )}
       {step === 4 && (
         <div className="demo-card-guide">
-          <strong>Secure sandbox checkout</strong>
+          <strong>Compra segura de prueba</strong>
           <p>
-            Use sandbox test details only on Reap’s hosted page.{" "}
+
+            Ingresa los datos de prueba únicamente en la página segura del proveedor.{" "}
             <a
               href="https://docs.reap.global/agentic-payments/setup#test-cards"
               target="_blank"
               rel="noopener noreferrer"
             >
-              Official test-card instructions ↗
+
+              Instrucciones de la tarjeta de prueba ↗
             </a>
           </p>
         </div>
       )}
       {step === 3 && run && (
         <div className="checkout-step">
-          <h3>Get the price before you decide.</h3>
+          <h3>Conoce el total antes de decidir.</h3>
           <p>
-            Choose a supported product. Reap confirms the final amount, currency
-            and shipping.
+
+            Elige un producto disponible para confirmar el total, la moneda y el envío.
           </p>
           <form
             className="simple-form"
@@ -868,7 +887,8 @@ export default function CareAgent({
             }}
           >
             <label>
-              Product
+
+              Producto
               <select
                 value={variant}
                 onChange={(e) => {
@@ -877,7 +897,7 @@ export default function CareAgent({
                 }}
                 required
               >
-                <option value="">Choose a product</option>
+                <option value="">Elige un producto</option>
                 {run.agreement.candidates.map((c) => (
                   <option key={c.variantId} value={c.variantId}>
                     {c.name} · {c.merchant}
@@ -887,28 +907,28 @@ export default function CareAgent({
             </label>
             {!run.agreement.candidates.length && (
               <p className="checkout-note">
-                No supported product was found in this plan. No quote or
-                purchase can be created.
+
+                No hay productos compatibles en este plan. Busca otra opción para solicitar una cotización.
               </p>
             )}
             {selected?.requiresShipping && (
               <fieldset>
-                <legend>Where should it go?</legend>
+                <legend>¿A dónde se enviaría?</legend>
                 <p>
                   {demoMode
-                    ? "Synthetic sandbox address. No delivery will be made. Review it before requesting the quote."
-                    : "Shipping details go to Reap, never to supplier research."}
+                    ? "Dirección ficticia de prueba. No se realizará ninguna entrega. Revísala antes de cotizar."
+                    : "La dirección se comparte solo con el proveedor para cotizar el envío."}
                 </p>
                 <div className="form-grid">
                   {[
-                    ["firstName", "First name"],
-                    ["lastName", "Last name"],
-                    ["phone", "Phone (+ country code)"],
-                    ["addressLine1", "Street address"],
-                    ["city", "City"],
-                    ["region", "State"],
-                    ["postalCode", "Postal code"],
-                    ["country", "Country code"],
+                    ["firstName", "Nombre"],
+                    ["lastName", "Apellidos"],
+                    ["phone", "Teléfono (con código de país)"],
+                    ["addressLine1", "Calle y número"],
+                    ["city", "Ciudad"],
+                    ["region", "Estado"],
+                    ["postalCode", "Código postal"],
+                    ["country", "Código del país"],
                   ].map(([key, label]) => (
                     <label key={key}>
                       {label}
@@ -919,12 +939,12 @@ export default function CareAgent({
                           demoMode
                             ? (
                                 {
-                                  firstName: "Demo",
-                                  lastName: "Caregiver",
+                                  firstName: "Prueba",
+                                  lastName: "Cuidador",
                                   phone: "+6581234567",
-                                  addressLine1: "1 Example Street",
-                                  city: "Singapore",
-                                  region: "Singapore",
+                                  addressLine1: "Calle de ejemplo 1",
+                                  city: "Singapur",
+                                  region: "Singapur",
                                   postalCode: "018989",
                                   country: "SG",
                                 } as Record<string, string>
@@ -941,14 +961,15 @@ export default function CareAgent({
               </fieldset>
             )}
             <button className="primary-action" disabled={busy || !selected}>
-              Get Reap quote <ArrowRight size={16} />
+
+              Solicitar cotización <ArrowRight size={16} />
             </button>
           </form>
         </div>
       )}
       {step === 5 && run && run.quote && quoteAmount && (
         <div className="checkout-step">
-          <h3>One clear amount. Your decision.</h3>
+          <h3>Un total claro. Tú decides.</h3>
           <div className="quote-total">
             <div>
               <span>{run.selected?.merchant}</span>
@@ -956,21 +977,13 @@ export default function CareAgent({
             </div>
             <strong>{money(quoteAmount.amount, quoteAmount.currency)}</strong>
             <small>
-              Final Reap quote · expires {date(run.quote.expiresAt)}
+
+              Cotización final · vence {date(run.quote.expiresAt)}
             </small>
           </div>
           <details className="workflow-details">
-            <summary>Shipping, taxes & quote details</summary>
-            <pre>
-              {JSON.stringify(
-                {
-                  breakdown: run.quote.amountBreakdown,
-                  shippingOptions: run.quote.shippingOptions,
-                },
-                null,
-                2,
-              )}
-            </pre>
+            <summary>Envío, impuestos y detalles</summary>
+            <QuoteDetails quote={run.quote} />
           </details>
           <label className="check-label">
             <input
@@ -978,8 +991,8 @@ export default function CareAgent({
               checked={purchaseConsent}
               onChange={(e) => setPurchaseConsent(e.target.checked)}
             />{" "}
-            I authorize this product, merchant, shipping, currency and total as
-            the funder. I will complete approval on Reap.
+
+            Autorizo el producto, comercio, envío, moneda y total. Confirmaré la autorización en la página del proveedor.
           </label>
           <div className="workflow-actions">
             {!run.approval ? (
@@ -995,7 +1008,8 @@ export default function CareAgent({
                   })
                 }
               >
-                Authorize this amount <ShieldCheck size={16} />
+
+                Autorizar este monto <ShieldCheck size={16} />
               </button>
             ) : (
               <button
@@ -1009,7 +1023,8 @@ export default function CareAgent({
                   })
                 }
               >
-                Continue to Reap approval <ArrowRight size={16} />
+
+                Continuar para autorizar <ArrowRight size={16} />
               </button>
             )}
             <button
@@ -1020,7 +1035,8 @@ export default function CareAgent({
                 setPurchaseConsent(false);
               }}
             >
-              Get a new quote
+
+              Solicitar otra cotización
             </button>
           </div>
         </div>
@@ -1029,12 +1045,12 @@ export default function CareAgent({
         <div className="checkout-step">
           <h3>
             {run.verifiedCompleted
-              ? "Your sandbox order is confirmed."
-              : "Let’s confirm what happened."}
+              ? "Tu pedido de prueba está confirmado."
+              : "Revisemos el estado del pedido."}
           </h3>
           <div className="payment-status">
-            <span>Verified Reap status</span>
-            <strong>{run.checkout.status}</strong>
+            <span>Estado verificado del pedido</span>
+            <strong>{careStatus(run.checkout.status)}</strong>
           </div>
           {run.checkout.nextAction?.url && (
             <a
@@ -1042,7 +1058,8 @@ export default function CareAgent({
               href={run.checkout.nextAction.url}
               rel="noopener noreferrer"
             >
-              Review & approve on Reap ↗
+
+              Revisar y autorizar con el proveedor ↗
             </a>
           )}
           <button
@@ -1050,11 +1067,13 @@ export default function CareAgent({
             disabled={busy}
             onClick={() => command({ action: "sync-checkout", runId: run.id })}
           >
-            Refresh purchase status
+
+            Actualizar estado del pedido
           </button>
           {run.verifiedCompleted ? (
             <p className="checkout-note success">
-              Order {run.checkout.orderId} ·{" "}
+
+              Pedido {run.checkout.orderId} ·{" "}
               {run.checkout.finalAmount &&
                 money(
                   run.checkout.finalAmount.amount,
@@ -1062,47 +1081,45 @@ export default function CareAgent({
                 )}
               .{" "}
               {run.sandboxSimulation
-                ? "Reap simulated merchant order. No money or delivery."
-                : "Sandbox confirmation; delivery is not confirmed."}
+                ? "Pedido simulado. Sin movimientos de dinero ni entregas."
+                : "Confirmación de prueba. No confirma una entrega."}
             </p>
           ) : (
             <p>
-              Returning from Reap does not mean the purchase is complete. We
-              show success only when Reap confirms it.
+
+              Al volver, verificaremos el estado. Solo mostraremos la compra como completada cuando el proveedor la confirme.
             </p>
           )}
           {run.amountDiscrepancy && (
             <p className="form-error">
-              The final amount differs from the authorized quote. Reconciliation
-              is needed.
+
+              El total difiere de la cotización autorizada. Es necesario revisar el pedido.
             </p>
           )}
         </div>
       )}
       {run && (
         <details className="workflow-details evidence-details">
-          <summary>Purchase activity & verification</summary>
-          <p>Agreement {run.id}</p>
+          <summary>Actividad y verificación del pedido</summary>
+          <p>Acuerdo {run.id}</p>
           <ul>
             {run.audit.map((entry, i) => (
               <li key={i}>
-                {date(entry.at)} · {entry.event}
+                {date(entry.at)} · {careStatus(entry.event)}
               </li>
             ))}
           </ul>
           {Object.entries(run.operations)
             .filter(([, op]) => op?.state === "pending")
-            .map(([key, op]) => (
+            .map(([key]) => (
               <p className="checkout-note" key={key}>
-                {key}: awaiting confirmation ({op.code || "checking"}). The
-                existing operation is kept to avoid duplicates.
+                {careStatus(key)}: pendiente de confirmación. Conservamos la solicitud existente para evitar duplicados.
               </p>
             ))}
         </details>
       )}
       <div className="workflow-footer">
-        <ShieldCheck size={14} /> Powered by Reap · Sandbox only. No real money
-        moves.
+        <ShieldCheck size={14} /> Solo pruebas. No se mueve dinero ni se realizan entregas.
       </div>
     </section>
   );

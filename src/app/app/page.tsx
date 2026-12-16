@@ -5,5 +5,5 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
   const params = await searchParams;
   const view = params.view;
   const initialView = view === "calendar" || view === "circle" || view === "quak" || view === "clinical" || view === "payments" ? view : "overview";
-  return <CareWorkspace initialView={initialView} />;
+  return <CareWorkspace key={params.demo === "1" ? "demo" : "private"} initialView={initialView} demo={params.demo === "1"} />;
 }

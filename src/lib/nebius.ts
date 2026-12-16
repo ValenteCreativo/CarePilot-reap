@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 // Nebius Token Factory configuration.
 export function getModelName(): string {
-  return process.env.NEBIUS_MODEL?.trim() || 'Qwen/Qwen3-235B-A22B-Instruct-2507';
+  return process.env.NEBIUS_MODEL?.trim() || 'Qwen/Qwen3-30B-A3B-Instruct-2507';
 }
 export function getNebiusApiKey(): string {
   const key = process.env.nebius?.trim() || process.env.NEBIUS_API_KEY?.trim();
@@ -26,17 +26,18 @@ async function generateText(prompt: string, systemPrompt?: string, schema?: Reco
   let format: Record<string, unknown> | undefined = schema ? { type: 'json_schema', json_schema: { name: 'carepilot_output', strict: true, schema } } : jsonOnly ? { type: 'json_object' } : undefined;
   let usedJsonFallback = false;
   for (let attempt = 0; attempt < 3; attempt++) {
+    if (Date.now() - start >= 40_000) throw new Error('Nebius tardó demasiado en responder.');
     let response: Response;
     try {
       response = await fetch(`${base}/chat/completions`, {
         method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(90_000),
+        signal: AbortSignal.timeout(Math.max(1, 40_000 - (Date.now() - start))),
         body: JSON.stringify({ model: getModelName(), max_completion_tokens: 12_000, reasoning_effort: 'low', temperature: .15,
           ...(format ? { response_format: format } : {}),
           messages: [...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []), { role: 'user', content: prompt }] }),
       });
     } catch {
-      if (attempt === 2) throw new Error('No fue posible conectar con Nebius.');
+      if (attempt === 2 || Date.now() - start >= 39_000) throw new Error('No fue posible conectar con Nebius.');
       await new Promise(resolve => setTimeout(resolve, 500 * 2 ** attempt));
       continue;
     }

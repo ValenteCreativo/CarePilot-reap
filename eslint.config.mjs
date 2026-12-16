@@ -12,6 +12,12 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Material generado para video y presentaciones, ajeno a la aplicación.
+    "video/**",
+    "output/**",
+    "tmp/**",
+    ".codex-build/**",
+    ".codex-finalizer/**",
   ]),
 ]);
 

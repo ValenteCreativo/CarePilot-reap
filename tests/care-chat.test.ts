@@ -34,7 +34,7 @@ test('Cuak executes one research tool and attaches real tool data without invent
       calls++;assert.equal(query,'pañales para adulto');
       return {query,sources:[],candidates:[],errors:['REAP_NO_RESULTS'],proof:{candidates:[],expires:Date.now()+1000},signature:'test',checkoutReady:false};
     });
-    assert.equal(calls,1);assert.equal(result.research?.candidates.length,0);assert.match(result.reply,/0 sources/);
+    assert.equal(calls,1);assert.equal(result.research?.candidates.length,0);assert.match(result.reply,/0 fuentes/);
     assert.equal(result.actions.length,0);
   }finally{nebiusService.generateJson=original;}
 });
