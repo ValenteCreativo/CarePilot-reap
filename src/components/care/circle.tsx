@@ -245,8 +245,8 @@ export default function CareCircle({
         <div>
           <strong>
             {circle
-              ? `${circle.members.length} cuidadores, un solo plan compartido`
-              : "Cuidar es más fácil en equipo"}
+              ? `${circle.members.length} integrantes`
+              : "Mi círculo"}
           </strong>
           <span role="status">{status}</span>
         </div>
@@ -269,6 +269,7 @@ export default function CareCircle({
           )
         )}
       </div>
+      {circle && <div className="people-list">{circle.members.map(member=><article key={member.slot}><span className="avatar">{member.name[0]}</span><div><h3>{member.name}{member.slot===circle.slot?" · tú":""}</h3><p>{state.tasks.filter(task=>task.owner===member.slot&&!task.completed).length} pendientes</p></div></article>)}</div>}
       {error && (
         <p role="alert" className="form-error">
           {error}
@@ -318,13 +319,12 @@ export default function CareCircle({
       {onboard && (
         <form className="simple-form circle-setup" onSubmit={setup}>
           <div>
-            <span className="eyebrow">UN MINUTO PARA SENTIR MÁS CLARIDAD</span>
+            <span className="eyebrow">CONFIGURAR CÍRCULO</span>
             <h2>
               {invite ? "Únete al equipo de cuidado" : "¿A quién acompañamos?"}
             </h2>
             <p>
-              Escenario de demostración: usa nombres y necesidades de ejemplo.
-              Tu círculo es privado para esta sesión y las personas que invites.
+              El plan se compartirá con las personas que invites. Comparte el enlace solo con quienes participarán en el cuidado.
             </p>
           </div>
           <div className="form-grid">

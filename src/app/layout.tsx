@@ -30,12 +30,15 @@ const ultra = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://carepilot-2.vercel.app"),
+  openGraph: { title: "CarePilot — Cuidamos juntos", description: "Organiza el cuidado, comparte responsabilidades y gastos, y conversa con Quak.", locale: "es_MX", type: "website" },
+  twitter: { card: "summary_large_image" },
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "CarePilot" },
   icons: { apple: "/icon.png" },
   title: "CarePilot — Cuidamos juntos",
   description:
-    "Convierte necesidades de cuidado en planes compartidos, responsabilidades claras y presupuestos revisados por tu familia.",
+    "Organiza el cuidado, comparte responsabilidades y gastos, y conversa con Quak. Un mismo espacio para quienes cuidan en equipo.",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#1d6559" };

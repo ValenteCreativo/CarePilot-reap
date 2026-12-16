@@ -27,6 +27,7 @@ type Message = {
 };
 type Props = {
   active?: boolean;
+  inline?: boolean;
   historyKey: string;
   person: string;
   actor: string;
@@ -43,6 +44,7 @@ const suggestions = [
 ];
 export default function CareChat({
   active = false,
+  inline = false,
   historyKey,
   person,
   actor,
@@ -100,26 +102,21 @@ export default function CareChat({
     try { sessionStorage.removeItem(`carepilot-quak:${historyKey}`); } catch { /* Optional storage. */ }
   }
   useEffect(() => {
-    if (open) panel.current?.showModal();
+    if (open && !inline) panel.current?.showModal();
     else panel.current?.close();
-  }, [open]);
+  }, [open, inline]);
   useEffect(() => {
-    if (open) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, busy, open]);
+    if (open || inline) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages, busy, open, inline]);
   useEffect(() => {
-    if (!active) return;
+    if (!active || inline) return;
     const frame = requestAnimationFrame(() => setOpen(true));
     return () => cancelAnimationFrame(frame);
-  }, [active]);
-  useEffect(() => {
-    const launch = () => setOpen(true);
-    window.addEventListener("carepilot-open-quak", launch);
-    return () => window.removeEventListener("carepilot-open-quak", launch);
-  }, []);
+  }, [active, inline]);
   useEffect(() => {
     const research = (event: Event) => {
       const query = (event as CustomEvent<{query:string}>).detail?.query;
-      if (query) {setText(`Busca opciones de ${query}.`);setOpen(true);}
+      if (query) setText(`Busca opciones de ${query}.`);
     };
     window.addEventListener("carepilot-research",research);
     return () => window.removeEventListener("carepilot-research",research);
@@ -205,47 +202,7 @@ export default function CareChat({
   }
   const name = (id: string) =>
     team.find((m) => m.id === id)?.name || "Por asignar";
-  return (
-    <>
-      <section className="cuak-banner">
-        <div className="quak-portrait">
-          <Image
-            src="/images/logos/otters.png"
-            alt="Quak, tu compañero de cuidado"
-            width={145}
-            height={145}
-            priority
-          />
-        </div>
-        <div className="quak-welcome">
-          <span className="eyebrow">TU COMPAÑERO DE CUIDADO</span>
-          <h2>¿Lo organizamos juntos?</h2>
-          <p>
-            Quak te ayuda a encontrar el siguiente paso.
-          </p>
-          <button
-            ref={launcher}
-            className="primary-action"
-            onClick={() => setOpen(true)}
-          >
-            <Sparkles size={16} /> Hablar con Quak <span>↗</span>
-          </button>
-        </div>
-        <span className="quak-sparkle" aria-hidden="true">
-          ✳
-        </span>
-      </section>
-      <dialog
-        ref={panel}
-        className="cuak-panel"
-        aria-labelledby="cuak-title"
-        onCancel={(e) => {
-          e.preventDefault();
-          close();
-        }}
-        onClose={() => setOpen(false)}
-      >
-        <header className="cuak-header">
+  const conversation = <>        <header className="cuak-header">
           <span className="cuak-avatar">
             <Image
               src="/images/logos/otters.png"
@@ -260,9 +217,9 @@ export default function CareChat({
               <span className="cuak-dot" /> Tu compañero de cuidado
             </p>
           </div>
-          <button aria-label="Cerrar conversación" onClick={close}>
+          {!inline && <button aria-label="Cerrar conversación" onClick={close}>
             <X size={21} />
-          </button>
+          </button>}
         </header>
         <button className="text-action quak-reset" disabled={busy} onClick={resetConversation}>Nueva conversación</button>
         <div
@@ -501,7 +458,9 @@ export default function CareChat({
             Tú revisas y decides los cambios. Confirma las citas e indicaciones con la clínica.
           </small>
         </form>
-      </dialog>
-    </>
-  );
+</>;
+  return <>
+    {!inline && <button ref={launcher} className="quak-quick-access" onClick={()=>setOpen(true)}><Image src="/images/logos/otters.png" width={44} height={44} alt=""/><span>Hablar con Quak</span><Sparkles size={18}/></button>}
+    {inline ? <section className="cuak-panel quak-inline" aria-label="Quak">{conversation}</section> : <dialog ref={panel} className="cuak-panel" aria-labelledby="cuak-title" onCancel={event=>{event.preventDefault();close();}} onClose={()=>setOpen(false)}>{conversation}</dialog>}
+  </>;
 }

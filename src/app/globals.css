@@ -57,10 +57,10 @@
   --font-geist-mono: "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --radius: 1.5rem;
 
-  /* Fondo General (Azul Cielo) */
-  --background: #aee4ff;
+  /* Superficie de la aplicación */
+  --background: #f7f8f3;
   /* Texto principal (AAA sobre blanco) */
-  --foreground: #004d6d;
+  --foreground: #203f38;
 
   /* Tarjetas y Contenedores */
   --card: #ffffff;
