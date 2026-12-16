@@ -3,17 +3,6 @@ import { useEffect, useState } from "react";
 import { FileText, Plus, Wallet, ArrowRight } from "lucide-react";
 import type { CircleState } from "@/lib/care-circle/schema";
 export type LocalReceipt = CircleState["receipts"][number] | (Omit<CircleState["receipts"][number], "source"> & { source: "demo" });
-type Receipt = {
-  id: string;
-  title: string;
-  amount: number;
-  currency: string;
-  date: string;
-  reference: string;
-  source: string;
-  simulation?: boolean;
-  runId?: string;
-};
 const money = (v: number, c: string) =>
   new Intl.NumberFormat("es-MX", { style: "currency", currency: c }).format(v);
 export default function ExpenseTracker({
@@ -49,32 +38,7 @@ export default function ExpenseTracker({
     }, 0);
     return () => window.clearTimeout(timer);
   }, [receipts, demo, allocationKey]);
-  const [orders, setOrders] = useState<Receipt[]>([]),
-    [form, setForm] = useState(false),
-    [error, setError] = useState("");
-  useEffect(() => {
-    if (demo) return;
-    let active = true;
-    const refresh = async () => {
-      try {
-        const r = await fetch("/api/care/receipts", { cache: "no-store" });
-        if (r.ok) {
-          const d = await r.json();
-          if (active) setOrders(d.receipts);
-        }
-      } catch {
-        /* Manual receipts remain accessible. */
-      }
-    };
-    void refresh();
-    const timer = setInterval(refresh, 5000);
-    window.addEventListener("carepilot-session", refresh);
-    return () => {
-      active = false;
-      clearInterval(timer);
-      window.removeEventListener("carepilot-session", refresh);
-    };
-  }, [demo]);
+  const [form,setForm] = useState(false),[error,setError] = useState("");
   const spent = receipts
     .filter((r) => r.currency === "MXN")
     .reduce((a, r) => a + r.amount, 0);
@@ -215,18 +179,16 @@ export default function ExpenseTracker({
           . Sin conversión de moneda.
         </p>
       )}
-      <details className="codi-explainer"><summary>¿Cómo se aportarían los gastos por CoDi?</summary><p>CoDi aún no está habilitado en CarePilot.</p><ol><li>Acordar en familia el reparto del gasto.</li><li>Elegir una cuenta receptora autorizada.</li><li>Solicitar la aportación y autorizarla desde la aplicación del banco.</li></ol><p>El registro actual solo organiza gastos; no solicita ni confirma transferencias. La división se guarda en este dispositivo.</p></details>
+      <details className="codi-explainer"><summary>¿Cómo se aportarían los gastos por CoDi?</summary><p>Estos registros locales no se convierten en cobros. Los pagos solo se solicitan con aportaciones autorizadas de un círculo real.</p><ol><li>Acordar en familia el reparto del gasto.</li><li>Elegir una cuenta receptora autorizada.</li><li>Solicitar la aportación y autorizarla desde la aplicación del banco.</li></ol><p>El registro actual solo organiza gastos; no solicita ni confirma transferencias. La división se guarda en este dispositivo.</p></details>
       <div className="receipt-list">
-        {[...(demo ? [] : orders), ...receipts].map((r) => (
+        {receipts.map((r) => (
           <details key={r.id} className="receipt-row">
             <summary>
               <FileText size={17} />
               <span>
                 <strong>{r.title}</strong>
                 <small>
-                  {r.source === "reap"
-                    ? "Pedido de demostración · sin cobro real"
-                    : (demo || r.source === "demo") ? "Demostración ficticia · sin dinero real" : "Registrado por la familia"}{" "}
+                  {(demo || r.source === "demo") ? "Demostración ficticia · sin dinero real" : "Registrado por la familia"}{" "}
                   · {new Date(`${String(r.date).slice(0, 10)}T12:00:00`).toLocaleDateString("es-MX", {day:"numeric",month:"short"})}{allocations[r.id] && <> · pagó {allocations[r.id].paidBy}</>}
                 </small>
               </span>
@@ -240,14 +202,6 @@ export default function ExpenseTracker({
                 return <div><p>Pagó: {split.paidBy}</p><p>{(demo || r.source === "demo") ? "Aportaciones ficticias · simulación" : "División propuesta · guardada en este dispositivo"}</p>{split.members.map((name, i) => <p key={name}>{name}: {money((base + (i < totalMinor % split.members.length ? 1 : 0)) / 100, r.currency)} · {name === split.paidBy ? "Cubierto por quien pagó" : "Pendiente de aportar"}</p>)}<p>CoDi no disponible: requiere un acuerdo familiar aprobado y una cuenta autorizada. Este registro no confirma transferencias.</p></div>;
               })()}
               <p>Referencia: {r.reference || "Sin referencia"}</p>
-              {r.source === "reap" && (
-                <p>
-                  {r.simulation
-                    ? "Pedido simulado."
-                    : "Pedido de demostración."}{" "}
-                  Sin cobro ni entrega reales.
-                </p>
-              )}
               <button
                 className="text-action"
                 onClick={() => {
@@ -269,7 +223,7 @@ export default function ExpenseTracker({
           </details>
         ))}
       </div>
-      {!orders.length && !receipts.length && (
+      {!receipts.length && (
         <p className="checkout-note">
           <Wallet size={16} /> Registra el primer gasto de cuidado para compartirlo con tu familia.
         </p>

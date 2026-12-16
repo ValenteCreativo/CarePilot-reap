@@ -63,16 +63,17 @@ export function AuthForm({ mode }: AuthFormProps) {
       }
 
       toast.success(isSignup ? "¡Te damos la bienvenida a CarePilot!" : "¡Qué gusto verte de nuevo!");
-      router.push("/app");
+      const next = new URL(window.location.href).searchParams.get("next");
+      router.push(next?.startsWith("/app") && !next.startsWith("//") ? next : "/app");
       router.refresh();
       } catch { toast.error("No pudimos conectar. Revisa tu conexión e inténtalo de nuevo."); }
     });
   };
 
   return (
-    <Card className="bg-white backdrop-blur-md border-2 border-[#1d6559]/30 shadow-2xl transition-all duration-300">
+    <Card className="bg-[#fffef9] border border-[#dde6d4] shadow-none">
       <CardHeader className="pt-8">
-        <CardTitle className="text-3xl font-parisienne text-[#1d6559] text-center">
+        <CardTitle className="text-2xl font-semibold tracking-tight text-[#1d6559] text-center">
           {isSignup ? "Crea tu cuenta" : "Bienvenido de nuevo"}
         </CardTitle>
       </CardHeader>
@@ -88,18 +89,20 @@ export function AuthForm({ mode }: AuthFormProps) {
                   value={formState.name}
                   onChange={handleChange("name")}
                   required
-                  className="text-[#214b43] bg-white border-[#1d6559]/30 placeholder:text-[#214b43]/40"
+                  className="h-12 rounded-xl text-base text-[#214b43] bg-white border-[#dce5d1] placeholder:text-[#214b43]/40"
                 />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="phone" className="text-xs font-medium text-[#214b43]">Teléfono</Label>
                 <Input
                   id="phone"
-                  placeholder="+1 555 123 4567"
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="+52 55 1234 5678"
                   value={formState.phone}
                   onChange={handleChange("phone")}
                   required
-                  className="text-[#214b43] bg-white border-[#1d6559]/30 placeholder:text-[#214b43]/40"
+                  className="h-12 rounded-xl text-base text-[#214b43] bg-white border-[#dce5d1] placeholder:text-[#214b43]/40"
                 />
               </div>
             </>
@@ -109,30 +112,32 @@ export function AuthForm({ mode }: AuthFormProps) {
             <Label htmlFor="email" className="text-xs font-medium text-[#214b43]">Correo electrónico</Label>
             <Input
               id="email"
+              autoComplete="email"
               type="email"
-              placeholder="you@carepilot.com"
+              placeholder="tu@correo.com"
               value={formState.email}
               onChange={handleChange("email")}
               required
-              className="text-[#214b43] bg-white border-[#1d6559]/30 placeholder:text-[#214b43]/40"
+              className="h-12 rounded-xl text-base text-[#214b43] bg-white border-[#dce5d1] placeholder:text-[#214b43]/40"
             />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="password" className="text-xs font-medium text-[#214b43]">Contraseña</Label>
             <Input
               id="password"
+              autoComplete={isSignup ? "new-password" : "current-password"}
               type="password"
               placeholder="••••••••"
               value={formState.password}
               onChange={handleChange("password")}
               required
-              className="text-[#214b43] bg-white border-[#1d6559]/30 placeholder:text-[#214b43]/40"
+              className="h-12 rounded-xl text-base text-[#214b43] bg-white border-[#dce5d1] placeholder:text-[#214b43]/40"
             />
           </div>
 
           <Button
             type="submit"
-            className="w-full bg-[#1d6559] hover:bg-[#1d6559]/90 text-white font-bold rounded-full py-6 text-lg transition-all duration-300 shadow-xl hover:shadow-2xl"
+            className="w-full bg-[#1d6559] hover:bg-[#1d6559]/90 text-white font-bold rounded-xl py-6 text-base transition-colors shadow-none"
             disabled={isPending}
           >
             {isSignup ? "Crear cuenta" : "Iniciar sesión"}

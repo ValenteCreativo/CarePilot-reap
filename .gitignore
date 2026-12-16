@@ -10,3 +10,6 @@
 next-env.d.ts
 .DS_Store
 *.log
+
+# Local live-payment test state (never contains API credentials)
+/.pey-local/

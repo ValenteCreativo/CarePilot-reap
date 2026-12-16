@@ -116,6 +116,14 @@ export default function CareChat({
     window.addEventListener("carepilot-open-quak", launch);
     return () => window.removeEventListener("carepilot-open-quak", launch);
   }, []);
+  useEffect(() => {
+    const research = (event: Event) => {
+      const query = (event as CustomEvent<{query:string}>).detail?.query;
+      if (query) {setText(`Busca opciones de ${query}.`);setOpen(true);}
+    };
+    window.addEventListener("carepilot-research",research);
+    return () => window.removeEventListener("carepilot-research",research);
+  }, []);
   async function send(message = text) {
     if (!message.trim() || inFlight.current) return;
     inFlight.current = true;
@@ -312,7 +320,7 @@ export default function CareChat({
                         <p>No se confirmaron productos disponibles.</p>
                       )}
                       {m.research.errors.length > 0 && (
-                        <p>Información pendiente: {m.research.errors.join(", ")}</p>
+                        <p>Algunas fuentes no se pudieron confirmar. Puedes repetir la búsqueda.</p>
                       )}
                     </>
                   )}
@@ -332,10 +340,10 @@ export default function CareChat({
                       onShop(m.shopping!.query);
                     }}
                   >
-                    Ver opciones de compra ↗
+                    Seguir buscando con Quak ↗
                   </button>
                   <small>
-                    Toda compra requiere tu autorización.
+                    Los precios son referencias; no se realiza ninguna compra.
                   </small>
                 </div>
               )}

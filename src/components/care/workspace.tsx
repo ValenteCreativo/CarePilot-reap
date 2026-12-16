@@ -20,7 +20,6 @@ import {
   LayoutGrid,
   Plus,
   RefreshCw,
-  ShieldCheck,
   Sparkles,
   Stethoscope,
   Wallet,
@@ -29,9 +28,9 @@ import {
 import CareChat from "./chat";
 import InstallButton from "@/components/pwa/install";
 import CareCircle from "./circle";
-import ExpenseTracker, { type LocalReceipt } from "./expense-tracker";
+import type { LocalReceipt } from "./expense-tracker";
+import FinanceHub from "@/components/finance/hub";
 import type { CircleState } from "@/lib/care-circle/schema";
-import CareAgent from "./agent";
 import type { CareChatAction } from "@/lib/care/chat";
 import { members, type Agreement } from "@/lib/care/types";
 
@@ -129,7 +128,6 @@ export default function CareWorkspace({
   const [flow, setFlow] = useState<Flow>(null);
   const [notice, setNotice] = useState("");
   const [removed, setRemoved] = useState<Task | null>(null);
-  const [purchase, setPurchase] = useState({ query: "", instruction: "" });
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -150,11 +148,6 @@ export default function CareWorkspace({
       )
         setView(initialView);
       else if (params.has("run")) setView("payments");
-      if (params.get("query"))
-        setPurchase({
-          query: params.get("query")!.slice(0, 160),
-          instruction: "",
-        });
       try {
         const savedReceipts = JSON.parse(
           localStorage.getItem(`${storageKey}-receipts`) || "[]",
@@ -273,13 +266,9 @@ export default function CareWorkspace({
   function open(kind: Flow) {
     setFlow(kind);
   }
-  function shop(query: string, task?: Task) {
-    setPurchase({
-      query: query.slice(0, 160),
-      instruction: `Busca ${query}. ${task ? name(task.owner) : "Guille"} coordina y yo reviso un presupuesto máximo de ${task?.budget ?? 700} MXN.`,
-    });
-    setView("payments");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  function shop(query: string) {
+    setView("quak");
+    window.dispatchEvent(new CustomEvent("carepilot-research", {detail: {query:query.slice(0,160)}}));
   }
   function saveTask(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -484,7 +473,7 @@ export default function CareWorkspace({
             </button>
           )}
           {t.kind === "supplies" && !t.completed && (
-            <button onClick={() => shop(t.title, t)}>Buscar productos</button>
+            <button onClick={() => shop(t.title)}>Buscar productos</button>
           )}
         </div>
       </article>
@@ -580,7 +569,7 @@ export default function CareWorkspace({
           </label>
         </header>
         <main className="workspace-main">
-          <div className="page-heading">
+          <div className="page-heading" hidden={view === "payments"}>
             <div>
               <span className="eyebrow">
                 {view === "overview"
@@ -598,7 +587,7 @@ export default function CareWorkspace({
                     ? "Lo que dijo el médico, claro y accionable."
                   : view === "calendar"
                     ? "Tu agenda de cuidado."
-                    : view === "circle" ? "Tu círculo, más cerca." : view === "quak" ? "Habla con Quak." : "Gastos claros. Cuidado compartido."}
+                    : view === "circle" ? "Tu círculo, más cerca." : view === "quak" ? "Habla con Quak." : "Cuentas claras. Cuidado compartido."}
               </h1>
               <p>
                 {view === "overview"
@@ -607,7 +596,7 @@ export default function CareWorkspace({
                     ? "Guarda indicaciones como actividades y consulta el contexto de tu plan."
                   : view === "calendar"
                     ? "Citas, cuidado diario y recordatorios de reposición en un calendario compartido."
-                    : view === "circle" ? "Comparte el plan, acuerda responsabilidades y acompáñense en cada paso." : view === "quak" ? "Tu compañero para organizar tareas, preparar citas y aligerar el día." : "Quién pagó, cómo se divide y qué queda pendiente. En un solo lugar."}
+                    : view === "circle" ? "Comparte el plan, acuerda responsabilidades y acompáñense en cada paso." : view === "quak" ? "Tu compañero para organizar tareas, preparar citas y aligerar el día." : "Un gasto compartido. Un pendiente menos."}
               </p>
             </div>
             <button
@@ -667,7 +656,7 @@ export default function CareWorkspace({
             <div className="daily-progress" role="progressbar" aria-label="Actividades de hoy completadas" aria-valuemin={0} aria-valuemax={100} aria-valuenow={dailyProgress}><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="51" /><circle cx="60" cy="60" r="51" strokeDasharray="320.44" strokeDashoffset={320.44 * (1-dailyProgress/100)} /></svg><div><strong>{dailyProgress}%</strong><span>{dailyDone} de {dailyTasks.length}</span><small>por hoy</small></div></div>
             <span className="daily-leaf" aria-hidden="true">✳</span>
           </section>}
-          {(demo || isExample) && <p className="example-label">Perfil ficticio de Elena · información y gastos simulados. Sin transferencias reales.</p>}
+          {(demo || (isExample && view !== "payments")) && <p className="example-label">{demo ? "Perfil ficticio de Elena · información y gastos simulados. Sin transferencias reales." : "Este plan de cuidado contiene actividades de ejemplo."}</p>}
           <div
             className={
               view === "payments" ? "payments-layout" : "workspace-grid"
@@ -926,85 +915,7 @@ export default function CareWorkspace({
                 </section>
               )}
               <div hidden={view !== "payments"}>
-                <ExpenseTracker
-                  demo={demo}
-                  planned={budget}
-                  receipts={receipts}
-                  onAdd={(r) => setReceipts((current) => [...current, r])}
-                />
-                <details className="legacy-purchases" open={Boolean(purchase.query || purchase.instruction)}><summary><Wallet size={18} /><span>Compras de prueba y presupuesto<small>Demostración sin dinero ni entregas reales</small></span></summary>
-                {demo ? <p>Este perfil muestra la organización del cuidado y gastos ficticios. No inicia compras ni usa cuentas bancarias reales.</p> : <CareAgent
-                  instruction={purchase.instruction}
-                  productQuery={purchase.query}
-                />}
-                <div className="finance-summary">
-                  <div>
-                    <span>Presupuesto planeado</span>
-                    <strong>
-                      {money(budget)} <small>MXN</small>
-                    </strong>
-                    <p>{expenses.length} gastos planeados · sin cargos</p>
-                  </div>
-                  <div>
-                    <span>Recordatorios recurrentes</span>
-                    <strong>
-                      {tasks.filter((t) => t.recurring && !t.completed).length}
-                    </strong>
-                    <p>Insumos por revisar</p>
-                  </div>
-                </div>
-                </details>
-                <details className="expense-list"><summary>Ver gastos planeados y abastecimiento</summary>
-                  <div className="section-heading">
-                    <div>
-                      <h2>Necesidades de cuidado</h2>
-                      <p>
-                        Planear un gasto no autoriza una compra.
-                      </p>
-                    </div>
-                  </div>
-                  {expenses.length ? (
-                    expenses.map((t) => (
-                      <div className="expense-row" key={t.id}>
-                        <span className={`expense-icon tag-${t.kind}`}>
-                          <Wallet size={19} />
-                        </span>
-                        <div>
-                          <strong>{t.title}</strong>
-                          <span>
-                            {name(t.owner)} coordina · {name(t.payer)} cubre el costo
-                            {t.date ? ` · ${dateLabel(t.date)}` : ""}
-                            {t.recurring ? " · recordatorio semanal" : ""}
-                          </span>
-                        </div>
-                        <strong>{money(t.budget || 0)}</strong>
-                        {t.kind === "supplies" ? (
-                          <button
-                            className="secondary-action"
-                            onClick={() => shop(t.title, t)}
-                          >
-                            Buscar opciones <ArrowRight size={14} />
-                          </button>
-                        ) : (
-                          <span className="planned-label">Gasto planeado</span>
-                        )}
-                      </div>
-                    ))
-                  ) : (
-                    <div className="expenses-empty">
-                      <Wallet size={26} />
-                      <p>
-                        Aún no hay gastos planeados. Agrega medicamentos, terapia o insumos.
-                      </p>
-                      <button
-                        className="text-action"
-                        onClick={() => open("expense")}
-                      >
-                        Planear un gasto <Plus size={15} />
-                      </button>
-                    </div>
-                  )}
-                </details>
+                <FinanceHub active={view === "payments"} demo={demo} planned={budget} receipts={receipts} onAdd={r => setReceipts(current => [...current,r])} onCircle={() => setView("circle")} />
               </div>
             </div>
             {(view === "overview" || view === "calendar" || view === "clinical") && (
@@ -1056,12 +967,12 @@ export default function CareWorkspace({
                     className="secondary-action"
                     onClick={() => setView("payments")}
                   >
-                    Compras y presupuesto <ArrowRight size={15} />
+                    Gastos compartidos <ArrowRight size={15} />
                   </button>
                   <div className="powered-by">
-                    <ShieldCheck size={13} />
+                    <Heart size={13} />
                     <span>
-                      Compras con aprobación familiar
+                      Cada aportación, con tu autorización
                     </span>
                   </div>
                 </section>

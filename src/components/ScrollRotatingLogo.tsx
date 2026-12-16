@@ -46,7 +46,7 @@ export default function ScrollRotatingLogo({ size = "md", className = "" }: Scro
       <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
         <Image
           src={crossImage}
-          alt="Medical cross"
+          alt="Cruz de cuidado"
           width={crossSize[size]}
           height={crossSize[size]}
           className="object-contain"
@@ -63,7 +63,7 @@ export default function ScrollRotatingLogo({ size = "md", className = "" }: Scro
         <Image
           src={ottersImage}
           fill
-          alt="Otters"
+          alt="Nutrias de CarePilot"
           className="object-contain"
         />
       </div>

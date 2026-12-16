@@ -36,3 +36,7 @@ export function assertSameOrigin(request: Request) {
   const expected = process.env.NODE_ENV === 'production' ? configured : new URL(request.url).origin;
   if (!expected || origin !== expected) throw new AgentError('ORIGIN_INVALID', 'Unauthorized request origin.', 403);
 }
+
+export async function setIdentitySession(identity: Identity) {
+  (await cookies()).set(sessionCookie, issueSession(identity), { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 3600 });
+}
